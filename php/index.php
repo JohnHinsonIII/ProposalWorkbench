@@ -402,7 +402,7 @@ ins{background:#d8f5dd;text-decoration:none}del{background:#fbd5d5}
 .tree .n.l0{background:#f8fafc;font-weight:600}
 .tree .n.l1{padding-left:26px}.tree .n.l2{padding-left:48px}
 .split{display:grid;grid-template-columns:280px 1fr;gap:16px}
-.list a{display:block;padding:7px 10px;border-radius:6px;text-decoration:none;color:var(--text);font-size:13px}
+.list a{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border-radius:6px;text-decoration:none;color:var(--text);font-size:13px}
 .list a.on{background:var(--accent2);font-weight:600}
 .list a:hover{background:var(--bg)}
 .ms{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -423,7 +423,29 @@ ins{background:#d8f5dd;text-decoration:none}del{background:#fbd5d5}
 pre.code{background:#0f1b2d;color:#d6e2f5;padding:12px;border-radius:8px;overflow:auto;font-size:12px;max-height:420px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid #c9d6ea;border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:middle}
 @keyframes sp{to{transform:rotate(360deg)}}
+/* Tour */
+#tour-block{position:fixed;inset:0;z-index:69;background:transparent}
+#tour-block.dim{background:rgba(10,20,40,.55)}
+#tour-hl{position:fixed;z-index:70;border-radius:9px;box-shadow:0 0 0 3px var(--accent),0 0 0 9999px rgba(10,20,40,.55);pointer-events:none;transition:all .25s ease}
+#tour-pop{position:fixed;z-index:71;background:#fff;border-radius:12px;padding:16px 18px;width:min(390px,calc(100vw - 24px));box-shadow:0 12px 32px rgba(0,0,0,.28);transition:top .25s ease,left .25s ease}
+#tour-pop h3{margin:0 0 6px;font-size:15px}
+#tour-pop p{margin:6px 0}
+#tour-pop .tf{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:8px}
+#tour-pop .prog{height:4px;background:var(--chip);border-radius:3px;margin-bottom:10px;overflow:hidden}
+#tour-pop .prog>i{display:block;height:100%;background:var(--accent)}
+.kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;font-family:ui-monospace,monospace;background:#fafbfd}
+/* Help & About */
+.help details{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fff}
+.help summary{cursor:pointer;padding:10px 14px;font-weight:600}
+.help details>div{padding:0 14px 12px}
+.help dl{display:grid;grid-template-columns:180px 1fr;gap:6px 14px;margin:0}
+.help dt{font-weight:600}
+.help dd{margin:0;color:var(--text)}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{counter-increment:s;position:relative;padding:8px 0 8px 40px;border-bottom:1px solid var(--line)}
+.steps li:before{content:counter(s);position:absolute;left:0;top:8px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
 @media(max-width:820px){
+  .help dl{grid-template-columns:1fr}
   .app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
   header{grid-column:1;flex-wrap:wrap;padding:8px 12px;gap:8px}
   nav{display:flex;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--line)}
@@ -442,6 +464,12 @@ pre.code{background:#0f1b2d;color:#d6e2f5;padding:12px;border-radius:8px;overflo
 
 <script>
 /* =========================================================================
+   App info (edit for branding)
+   ========================================================================= */
+const APP = {name: 'Proposal Workbench', version: '0.3.0', updated: 'December 2026', author: 'John H. Hinson III, PhD',
+  repo: 'https://github.com/JohnHinsonIII/ProposalWorkbench', demo: 'https://johnhinsoniii.github.io/ProposalWorkbench/'};
+
+/* =========================================================================
    0. Utilities
    ========================================================================= */
 const $ = s => document.querySelector(s);
@@ -452,6 +480,8 @@ const now = () => new Date().toISOString();
 const fmtDT = iso => iso ? new Date(iso).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '';
 const fmtD = d => d ? new Date(d).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}) : '';
 const money = n => '$' + Math.round(n).toLocaleString();
+const qp = k => new URLSearchParams(location.hash.split('?')[1] || '').get(k);   // query param from the hash route
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const short = (t, n=90) => { t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const norm = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
 const STOP = new Set('the a an and or of to in for on with by be is are will shall must offeror offerors government contractor contractors proposal proposals as at that this which from all any each its their it such not may have has should within under include including provide describe address than more most also other into per been being were was use used using can could would section'.split(' '));
@@ -767,6 +797,8 @@ function realism(p){
     return {n, hrs, share, claims, flag};
   });
 }
+let _gapMemo = null;
+function gaps(p){ if(!_gapMemo || _gapMemo.p !== p) _gapMemo = {p, v: gapCheck(p)}; return _gapMemo.v; }
 function gapCheck(p){
   const F = []; const wpp = +p.settings.wpp || 500; const sh = solShingles(p);
   p.outline.forEach(n => {
@@ -1014,8 +1046,10 @@ function closeModal(){ $('#modal').classList.remove('open'); $('#modal').innerHT
 const NAV = [
   ['Workspace'], ['dashboard','Dashboard'], ['documents','Documents'], ['shred','Shred Review'], ['matrix','Compliance Matrix'], ['amendments','Amendments & Q&A'],
   ['Write'], ['outline','Outline'], ['drafts','Drafts & Gap Check'], ['themes','Win Themes'], ['pricing','Pricing'],
-  ['Review & manage'], ['reviews','Color Reviews'], ['schedule','Schedule'], ['notifications','Notifications'], ['users','Users & Roles'], ['data','Data & Migration']
+  ['Review & manage'], ['reviews','Color Reviews'], ['schedule','Schedule'], ['notifications','Notifications'], ['users','Users & Roles'], ['data','Data & Migration'],
+  ['Support'], ['help','Help'], ['about','About']
 ];
+const pageHead = (title, sub = '', actions = '') => `<div class="row sb"><div><h1>${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${actions ? `<div class="row">${actions}</div>` : ''}</div>`;
 const route = () => (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
 function navCounts(p){
   const s = stats(p);
@@ -1024,21 +1058,25 @@ function navCounts(p){
 function render(){
   const root = $('#root');
   if(!me()){ root.innerHTML = loginView(); return; }
+  _gapMemo = null;
   const p = P(), r = route(), cnt = navCounts(p);
   const view = V[r] || V.dashboard;
   root.innerHTML = `<div class="app">
     <header>
       <div class="brand">Proposal Workbench<small>PHP</small></div>
-      <select onchange="act('projects.select',{id:this.value})" title="Proposal">${D().projects.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <select data-tour="switcher" onchange="act('projects.select',{id:this.value})" title="Proposal">${D().projects.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
       ${can('manageProjects') ? `<button class="btn sm" onclick="newProject()">+ Proposal</button>` : ''}
       <div class="sp"></div>
+      <button class="btn sm" data-tour="tourbtn" onclick="Tour.start()" title="Guided tour">Tour</button>
+      <a class="btn sm" href="#/help" title="Help">Help</a>
       <div class="who">${esc(me().name)}<span class="badge">${esc(me().role)}</span></div>
       <button class="btn sm" onclick="act('auth.logout')">Switch user</button>
     </header>
-    <nav>${NAV.map(n => n.length === 1 ? `<div class="grp">${n[0]}</div>` : (() => { const c = cnt[n[0]]; const cv = c && typeof c === 'object' ? `<span class="cnt bad">${c.v}</span>` : (c ? `<span class="cnt">${c}</span>` : ''); return `<a href="#/${n[0]}" class="${r === n[0] ? 'on' : ''}">${n[1]}${cv}</a>`; })()).join('')}</nav>
+    <nav data-tour="nav">${NAV.map(n => n.length === 1 ? `<div class="grp">${n[0]}</div>` : (() => { const c = cnt[n[0]]; const cv = c && typeof c === 'object' ? `<span class="cnt bad">${c.v}</span>` : (c ? `<span class="cnt">${c}</span>` : ''); return `<a href="#/${n[0]}" class="${r === n[0] ? 'on' : ''}">${n[1]}${cv}</a>`; })()).join('')}</nav>
     <main id="main">${view(p)}</main>
   </div>`;
   if(V[r + '_after']) V[r + '_after'](p);
+  if(Tour.on) Tour.redraw(); else Tour.maybeOffer();
 }
 function loginView(){
   if(Store.demo) return `<div class="login"><h1>Proposal Workbench</h1><p class="sub">Demo mode — pick a user (no passwords). Set DEMO_MODE to false in index.php to require sign-in.</p>
@@ -1066,7 +1104,7 @@ const emptyState = (msg) => `<div class="card"><p>${msg}</p><div class="row"><a 
 V.dashboard = p => {
   const s = stats(p), f = p.facts, dd = daysTo(f.dueDate);
   if(!p.baseline.length) return `<h1>${esc(p.name)}</h1><p class="sub">Start by loading a solicitation package.</p>${emptyState('No solicitation loaded yet. Upload an RFP (PDF, DOCX or TXT), or load the built-in sample to see the full workflow.')}`;
-  const gaps = gapCheck(p); const ms = milestones(p).filter(m => m.date >= new Date()).slice(0, 4);
+  const gapList = gaps(p); const ms = milestones(p).filter(m => m.date >= new Date()).slice(0, 4);
   const pend = p.amendments.filter(a => a.status === 'pending');
   const factRows = Object.keys(FACT_LABELS).filter(k => f[k] && (k !== 'pageLimits' || f[k].length)).map(k => `<tr><th style="position:static;width:40%">${FACT_LABELS[k]}</th><td>${k === 'pageLimits' ? f[k].map(v => esc(v.volume + ': ' + v.pages + ' pp')).join('<br>') : esc(f[k])}</td></tr>`).join('');
   return `<div class="row sb"><div><h1>${esc(p.name)}</h1><p class="sub">${esc(f.solNo || '')} ${f.contractType ? '· ' + esc(f.contractType) : ''}</p></div>
@@ -1078,12 +1116,12 @@ V.dashboard = p => {
       <div class="tile ${s.cov >= 90 ? 'ok' : s.cov < 50 ? 'warn' : ''}"><div class="v">${s.cov}%</div><div class="l">addressed / verified</div><div class="bar"><i style="width:${s.cov}%"></i></div></div>
       <div class="tile ${s.unassigned ? 'warn' : 'ok'}"><div class="v">${s.unassigned}</div><div class="l">unassigned rows</div></div>
       <div class="tile ${s.orphanM ? 'bad' : 'ok'}"><div class="v">${p.outline.length ? s.orphanM : '—'}</div><div class="l">Section M orphans</div></div>
-      <div class="tile ${gaps.length ? 'warn' : 'ok'}"><div class="v">${gaps.length}</div><div class="l">open gap flags</div></div>
+      <div class="tile ${gapList.length ? 'warn' : 'ok'}"><div class="v">${gapList.length}</div><div class="l">open gap flags</div></div>
       <div class="tile ${s.rework ? 'bad' : ''}"><div class="v">${s.rework}</div><div class="l">need rework (amendments)</div></div>
     </div>
     <div class="grid g2">
-      <div class="card"><h2>Key facts</h2><table>${factRows || '<tr><td class="muted">No facts detected — edit them manually.</td></tr>'}</table></div>
-      <div class="card"><h2>Disqualifier checklist</h2><p class="small muted">Format rules, certifications and "unacceptable if…" items. Green once Verified.</p>
+      <div class="card" data-tour="facts"><h2>Key facts</h2><table>${factRows || '<tr><td class="muted">No facts detected — edit them manually.</td></tr>'}</table></div>
+      <div class="card" data-tour="disq"><h2>Disqualifier checklist</h2><p class="small muted">Format rules, certifications and "unacceptable if…" items. Green once Verified.</p>
         ${s.disq.length ? s.disq.map(r => `<div class="row" style="padding:4px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap;align-items:flex-start"><span class="chip ${r.status === 'Verified' ? 'ok' : ['Addressed'].includes(r.status) ? 'warn' : 'bad'}">${r.status === 'Verified' ? 'OK' : r.status === 'Addressed' ? 'Check' : 'Open'}</span><span class="small"><b>${reqLabel(p, r.id)}</b> ${esc(short(r.text, 110))}</span></div>`).join('') : '<p class="muted">None detected.</p>'}</div>
       <div class="card"><h2>Coming up</h2>${ms.length ? ms.map(m => `<div class="ms"><div class="d">${fmtD(m.date)}</div><div>${esc(m.name)}</div></div>`).join('') : '<p class="muted">Set a due date to plan the schedule.</p>'}<p><a href="#/schedule">Full schedule →</a></p></div>
       <div class="card"><h2>Coverage by volume</h2>${coverageByVolume(p)}</div>
@@ -1162,7 +1200,7 @@ function viewDoc(id){ const d = P().docs.find(x => x.id === id); modal(d.name, `
 /* ---------- Shred review ---------- */
 V.shred = p => {
   if(!p.baseline.length) return `<h1>Shred Review</h1>` + emptyState('Load a solicitation to review extracted requirements.');
-  const sec = new URLSearchParams(location.hash.split('?')[1] || '').get('s') || 'L';
+  const sec = qp('s') || 'L';
   const secs = [...new Set(p.baseline.map(x => x.section))];
   const paras = p.baseline.filter(x => x.section === sec);
   const reqBy = {}; p.reqs.forEach(r => (reqBy[r.paraRef] = reqBy[r.paraRef] || []).push(r));
@@ -1190,7 +1228,7 @@ V.matrix = p => {
   const lnk = id => id ? `<a href="#/matrix" onclick="MF.q='${reqLabel(p, id)}';render();return false" class="chip">${reqLabel(p, id)}</a>` : '<span class="muted small">—</span>';
   const locs = ['All volumes', 'Reps & Certs', 'Basis of award — no response', ...p.outline.map(n => n.num)];
   return `<div class="row sb"><div><h1>Compliance Matrix</h1><p class="sub">Three-way trace: Section L instruction ↔ Section M criterion ↔ PWS task ↔ proposal location. ${s.total} active · ${s.cov}% addressed · ${s.unassigned} unassigned · ${s.noLoc} without location.</p></div>
-    <div class="row"><button class="btn" onclick="exportMatrix('internal')">Export internal</button><button class="btn pri" onclick="exportMatrix('submission')">Export submission matrix</button></div></div>
+    <div class="row"><button class="btn" onclick="exportMatrix('internal')">Export internal</button><button class="btn pri" data-tour="export" onclick="exportMatrix('submission')">Export submission matrix</button></div></div>
   <div class="card"><div class="row">
     <input placeholder="Search text, ref, R-ID…" value="${esc(MF.q)}" oninput="MF.q=this.value;clearTimeout(window._mt);window._mt=setTimeout(()=>{render();const i=document.querySelector('main input');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)" style="min-width:220px">
     <select onchange="MF.sec=this.value;render()"><option value="">All sections</option>${[...new Set(p.reqs.map(r => r.section))].map(x => `<option ${MF.sec === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
@@ -1200,7 +1238,7 @@ V.matrix = p => {
     <label class="small"><input type="checkbox" ${MF.retired ? 'checked' : ''} onchange="MF.retired=this.checked;render()"> show retired</label>
     ${can('editMatrix') ? `<button class="btn sm" onclick="act('reqs.relink',{},'Links rebuilt')">Rebuild L/M/PWS links</button>` : ''}
     <span class="small muted">${rows.length} shown</span></div></div>
-  <div class="tw"><table><tr><th>ID</th><th>Source</th><th style="min-width:300px">Requirement</th><th>L</th><th>M</th><th>PWS</th><th style="min-width:110px">Location</th><th style="min-width:130px">Owner</th><th style="min-width:120px">Status</th><th style="min-width:150px">Evidence / proof point</th><th style="min-width:130px">Internal notes</th></tr>
+  <div class="tw" data-tour="matrix"><table><tr><th>ID</th><th>Source</th><th style="min-width:300px">Requirement</th><th>L</th><th>M</th><th>PWS</th><th style="min-width:110px">Location</th><th style="min-width:130px">Owner</th><th style="min-width:120px">Status</th><th style="min-width:150px">Evidence / proof point</th><th style="min-width:130px">Internal notes</th></tr>
   ${rows.map(r => { const ed = canEditRow(r); const dis = ed ? '' : 'disabled'; return `<tr style="${r.active ? '' : 'opacity:.5'}">
     <td><b>${reqLabel(p, r.id)}</b>${r.history.length ? `<br><a href="#" class="small" onclick="showHistory('${r.id}');return false">${esc(r.ver)} ⟲</a>` : ''}</td>
     <td><span class="chip ${r.section}">${esc(r.section)}</span><div class="small muted">${esc(r.paraRef)}</div></td>
@@ -1242,7 +1280,7 @@ V.amendments = p => {
   <div class="card"><h2>Amendment log &amp; acknowledgments</h2>${done.length ? `<table><tr><th>Version</th><th>File</th><th>Status</th><th>Changes</th><th>Applied</th><th>Acknowledged in submission</th></tr>${done.map(a => `<tr><td><b>${esc(a.ver)}</b></td><td>${esc(a.name)}</td><td><span class="chip ${a.status === 'applied' ? 'ok' : 'bad'}">${a.status}</span></td><td>${a.changes.length} changes · ${a.actions.filter(x => x.applied).length}/${a.actions.length} updates accepted</td><td class="small">${fmtDT(a.appliedAt)} ${esc(userName(a.appliedBy))}</td><td>${a.status === 'applied' ? `<label><input type="checkbox" ${a.ack ? 'checked' : ''} ${can('applyAmend') ? '' : 'disabled'} onchange="act('amend.ack',{id:'${a.id}',ack:this.checked})"> SF-30 / cover letter</label>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">None yet.</p>'}
     ${done.some(a => a.status === 'applied' && !a.ack) ? '<p class="bad-t small">⚠ Unacknowledged amendments are a common cause of rejection.</p>' : ''}</div>
   <div class="grid g2">
-    <div class="card"><h2>Suggested clarification questions</h2><p class="small muted">Vague wording, Section M items with no Section L instruction, and conflicting limits. Submit before the questions deadline${p.facts.qaDue ? ' (' + esc(p.facts.qaDue) + ')' : ''}.</p>
+    <div class="card" data-tour="questions"><h2>Suggested clarification questions</h2><p class="small muted">Vague wording, Section M items with no Section L instruction, and conflicting limits. Submit before the questions deadline${p.facts.qaDue ? ' (' + esc(p.facts.qaDue) + ')' : ''}.</p>
       ${amb.map((x, i) => `<div class="para"><span class="chip warn">${esc(x.kind)}</span> ${esc(x.q)} ${can('qa') ? `<button class="btn sm" onclick="addQa(${i})">Add to Q&amp;A log</button>` : ''}</div>`).join('') || '<p class="muted">No ambiguities detected.</p>'}</div>
     <div class="card"><div class="row sb"><h2>Q&amp;A log</h2>${can('qa') ? `<button class="btn sm" onclick="editQa()">+ Question</button>` : ''}</div>
       ${p.qa.length ? p.qa.map(q => `<div class="para"><div class="row sb"><span class="chip ${q.answer ? 'ok' : 'warn'}">${q.answer ? 'Answered' : esc(q.status || 'Draft')}</span>${can('qa') ? `<span><button class="btn sm" onclick="editQa('${q.id}')">Edit</button><button class="btn sm danger" onclick="act('qa.delete',{id:'${q.id}'})">×</button></span>` : ''}</div><b>Q:</b> ${esc(q.question)}${q.answer ? `<br><b>A:</b> ${esc(q.answer)}` : ''}${q.affects ? `<div class="small muted">Affects: ${esc(q.affects)}</div>` : ''}</div>`).join('') : '<p class="muted">No questions logged.</p>'}</div>
@@ -1250,7 +1288,7 @@ V.amendments = p => {
 };
 function amendCard(p, a){
   const kinds = {added: 'ok', changed: 'warn', deleted: 'bad'}, ak = {add: 'ok', update: 'warn', retire: 'bad'};
-  return `<div class="card" style="border-color:#e0a100"><div class="row sb"><div><h2>${esc(a.ver)} — ${esc(a.name)}</h2><p class="small muted">Uploaded ${fmtDT(a.uploadedAt)} by ${esc(userName(a.by))} · ${a.mode === 'full' ? 'full conformed copy' : 'change pages'} · ${a.changes.length} paragraph changes</p></div>
+  return `<div class="card" data-tour="amend" style="border-color:#e0a100"><div class="row sb"><div><h2>${esc(a.ver)} — ${esc(a.name)}</h2><p class="small muted">Uploaded ${fmtDT(a.uploadedAt)} by ${esc(userName(a.by))} · ${a.mode === 'full' ? 'full conformed copy' : 'change pages'} · ${a.changes.length} paragraph changes</p></div>
     ${can('applyAmend') ? `<div class="row"><button class="btn danger" onclick="if(confirm('Discard this amendment without applying it?'))act('amend.discard',{id:'${a.id}'})">Discard</button><button class="btn pri" onclick="applyAmend('${a.id}')">Apply selected updates</button></div>` : '<span class="muted small">Only a Proposal Manager or Admin can apply amendments.</span>'}</div>
     ${a.factChanges.length ? `<div class="para" style="border-left-color:var(--bad);background:var(--badbg)"><b>Key-date / rule changes</b>${a.factChanges.map(f => `<div>${esc(FACT_LABELS[f.key] || f.key)}: <del>${esc(f.old || '—')}</del> → <ins>${esc(f.new)}</ins></div>`).join('')}</div>` : ''}
     <h3 style="margin-top:12px">Proposed matrix updates (${a.actions.length})</h3>
@@ -1293,24 +1331,24 @@ function addChild(parent){ modal('Add section', `<label class="f">Title</label><
 /* ---------- Drafts & gap check ---------- */
 V.drafts = p => {
   if(!p.outline.length) return `<h1>Drafts &amp; Gap Check</h1><div class="card">Generate the outline first. <a href="#/outline">Outline →</a></div>`;
-  const sel = new URLSearchParams(location.hash.split('?')[1] || '').get('n') || (p.outline.find(n => n.level > 0) || p.outline[0]).id;
+  const sel = qp('n') || (p.outline.find(n => n.level > 0) || p.outline[0]).id;
   const n = p.outline.find(x => x.id === sel) || p.outline[0];
-  const gaps = gapCheck(p); const mine = gaps.filter(g => g.node === n.id);
+  const all = gaps(p); const mine = all.filter(g => g.node === n.id);
   const rs = p.reqs.filter(r => r.active && r.location === n.num);
   const text = p.drafts[n.id] || ''; const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-  const counts = {}; gaps.forEach(g => counts[g.node] = (counts[g.node] || 0) + 1);
+  const counts = {}; all.forEach(g => counts[g.node] = (counts[g.node] || 0) + 1);
   const themes = p.themes.filter(t => t.node === n.id);
   return `<h1>Drafts &amp; Gap Check</h1><p class="sub">Ten gap detectors (from GovEagle's common technical-volume failures) run on every save, not just at Red Team.</p>
-  <div class="split"><div class="card list" style="padding:8px;max-height:75vh;overflow:auto">${p.outline.map(o => `<a href="#/drafts?n=${o.id}" class="${o.id === n.id ? 'on' : ''}" style="padding-left:${10 + o.level * 14}px">${esc(o.num)} ${esc(short(o.title, 34))} ${counts[o.id] ? `<span class="cnt bad" style="float:right">${counts[o.id]}</span>` : (p.drafts[o.id] || '').trim() ? '<span class="ok-t" style="float:right">●</span>' : ''}</a>`).join('')}</div>
+  <div class="split"><div class="card list" style="padding:8px;max-height:75vh;overflow:auto">${p.outline.map(o => `<a href="#/drafts?n=${o.id}" class="${o.id === n.id ? 'on' : ''}" style="padding-left:${10 + o.level * 14}px"><span>${esc(o.num)} ${esc(short(o.title, 34))}</span>${counts[o.id] ? `<span class="cnt bad">${counts[o.id]}</span>` : (p.drafts[o.id] || '').trim() ? '<span class="ok-t">●</span>' : ''}</a>`).join('')}</div>
   <div>
     <div class="card"><div class="row sb"><h2>${esc(n.num)} ${esc(n.title)}</h2><span class="small muted">${words} words · ~${(words / (+p.settings.wpp || 500)).toFixed(1)} of ${n.pages ?? '—'} pages · owner: ${esc(userName(n.owner) || '—')}</span></div>
       ${rs.length ? `<details><summary class="small"><b>${rs.length} requirements to address here</b></summary>${rs.map(r => `<div class="small" style="padding:3px 0"><span class="chip ${r.section}">${reqLabel(p, r.id)}</span>${esc(r.text)} <span class="chip ${['Addressed','Verified'].includes(r.status) ? 'ok' : ''}">${esc(r.status)}</span></div>`).join('')}</details>` : '<p class="small muted">No requirements are located at this section yet (set locations in the matrix).</p>'}
       ${themes.length ? `<p class="small">Win themes for this section: ${themes.map(t => `<span class="chip ok">${esc(t.title)}</span>`).join('')}</p>` : ''}
       <textarea id="draft" style="min-height:300px;margin-top:8px" ${can('write') ? '' : 'disabled'} placeholder="Write or paste this section…">${esc(text)}</textarea>
       <div class="row" style="margin-top:8px">${can('write') ? `<button class="btn pri" onclick="act('drafts.save',{id:'${n.id}',text:$('#draft').value},'Saved — gap check re-run')">Save &amp; check</button><button class="btn" onclick="scaffold('${n.id}')">Insert structure scaffold</button>` : '<span class="muted small">Read-only for your role.</span>'}</div></div>
-    <div class="card"><h2>Gap flags for this section (${mine.length})</h2>${mine.map(gapHtml).join('') || '<p class="ok-t">No flags for this section.</p>'}</div>
-    <div class="card"><h2>All proposal gap flags (${gaps.length})</h2>${Object.keys(GAPS).map(k => { const g = gaps.filter(x => x.code === k); return `<div class="row sb small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span><b>${k}</b> ${GAPS[k]}</span><span class="chip ${g.length ? 'bad' : 'ok'}">${g.length}</span></div>`; }).join('')}
-      <details style="margin-top:8px"><summary class="small">Show all</summary>${gaps.map(g => gapHtml(g, true)).join('')}</details></div>
+    <div class="card" data-tour="gaps"><h2>Gap flags for this section (${mine.length})</h2>${mine.map(gapHtml).join('') || '<p class="ok-t">No flags for this section.</p>'}</div>
+    <div class="card"><h2>All proposal gap flags (${all.length})</h2>${Object.keys(GAPS).map(k => { const g = all.filter(x => x.code === k); return `<div class="row sb small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span><b>${k}</b> ${GAPS[k]}</span><span class="chip ${g.length ? 'bad' : 'ok'}">${g.length}</span></div>`; }).join('')}
+      <details style="margin-top:8px"><summary class="small">Show all</summary>${all.map(g => gapHtml(g, true)).join('')}</details></div>
   </div></div>`;
 };
 function gapHtml(g, withNode){ const n = P().outline.find(x => x.id === g.node); return `<div class="flag ${g.sev}"><div class="code">${g.code}</div><div><div class="small muted">${GAPS[g.code]}${withNode && n ? ` · <a href="#/drafts?n=${n.id}">${esc(n.num)}</a>` : ''}</div>${esc(g.msg)}${g.quote ? `<div class="small muted" style="margin-top:3px">“${esc(short(g.quote, 160))}”</div>` : ''}</div></div>`; }
@@ -1322,7 +1360,7 @@ function scaffold(id){
 
 /* ---------- Win themes ---------- */
 V.themes = p => `<div class="row sb"><div><h1>Win Themes</h1><p class="sub">Tie each discriminator to a task area, the risk it reduces, its proof, and the section where evaluators will score it. Floating themes are flagged (G7).</p></div>${can('themes') ? `<button class="btn pri" onclick="editTheme()">+ Theme</button>` : ''}</div>
-  <div class="card">${p.themes.length ? `<div class="tw"><table><tr><th>Theme / discriminator</th><th>Customer hot button / risk addressed</th><th>Proof point</th><th>Placed in</th><th>Status</th><th></th></tr>${p.themes.map(t => { const n = p.outline.find(x => x.id === t.node); const fl = gapCheck(p).find(g => g.code === 'G7' && g.msg.includes(t.title)); return `<tr><td><b>${esc(t.title)}</b></td><td>${esc(t.risk)}</td><td>${esc(t.proof)}${/\d/.test(t.proof || '') ? '' : ' <span class="chip warn">no metric</span>'}</td><td>${n ? esc(n.num + ' ' + n.title) : '<span class="bad-t">not placed</span>'}</td><td>${fl ? '<span class="chip bad">floating</span>' : '<span class="chip ok">anchored</span>'}</td><td>${can('themes') ? `<button class="btn sm" onclick="editTheme('${t.id}')">Edit</button><button class="btn sm danger" onclick="act('themes.delete',{id:'${t.id}'})">×</button>` : ''}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">No win themes yet.</p>'}</div>`;
+  <div class="card">${p.themes.length ? `<div class="tw"><table><tr><th>Theme / discriminator</th><th>Customer hot button / risk addressed</th><th>Proof point</th><th>Placed in</th><th>Status</th><th></th></tr>${p.themes.map(t => { const n = p.outline.find(x => x.id === t.node); const fl = gaps(p).find(g => g.code === 'G7' && g.msg.includes(t.title)); return `<tr><td><b>${esc(t.title)}</b></td><td>${esc(t.risk)}</td><td>${esc(t.proof)}${/\d/.test(t.proof || '') ? '' : ' <span class="chip warn">no metric</span>'}</td><td>${n ? esc(n.num + ' ' + n.title) : '<span class="bad-t">not placed</span>'}</td><td>${fl ? '<span class="chip bad">floating</span>' : '<span class="chip ok">anchored</span>'}</td><td>${can('themes') ? `<button class="btn sm" onclick="editTheme('${t.id}')">Edit</button><button class="btn sm danger" onclick="act('themes.delete',{id:'${t.id}'})">×</button>` : ''}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">No win themes yet.</p>'}</div>`;
 function editTheme(id){
   const p = P(), t = id ? p.themes.find(x => x.id === id) : {title: '', risk: '', proof: '', node: ''};
   modal(id ? 'Edit win theme' : 'New win theme', `<label class="f">Theme / discriminator</label><input id="tt" value="${esc(t.title)}"><label class="f">Hot button or risk it addresses</label><input id="tr" value="${esc(t.risk)}"><label class="f">Proof point (metric, method, past performance)</label><input id="tp" value="${esc(t.proof)}"><label class="f">Place in outline section</label><select id="tn"><option value="">— not placed —</option>${p.outline.map(n => `<option value="${n.id}" ${t.node === n.id ? 'selected' : ''}>${esc(n.num + ' ' + n.title)}</option>`).join('')}</select>`,
@@ -1343,7 +1381,7 @@ V.pricing = p => {
     <div class="tw"><table><tr><th>Labor category</th><th>Level</th><th>Direct $/hr</th><th>Loaded $/hr</th><th>Hours priced</th><th></th></tr>${p.lcats.map(l => `<tr><td><input value="${esc(l.name)}" ${ed} onchange="act('pricing.lcat',{id:'${l.id}',name:this.value})"></td><td><select ${ed} onchange="act('pricing.lcat',{id:'${l.id}',level:this.value})">${['Junior','Mid','Senior','Principal'].map(x => `<option ${l.level === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td><input type="number" step="0.01" value="${l.rate}" ${ed} onchange="act('pricing.lcat',{id:'${l.id}',rate:+this.value})"></td><td>${money(loadedRate(l.rate, r))}</td><td>${p.staffing.filter(s => s.lcat === l.id).reduce((a, b) => a + (+b.hours || 0), 0).toLocaleString()}</td><td>${can('price') ? `<button class="btn sm danger" onclick="act('pricing.lcatDelete',{id:'${l.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div></div>
   <div class="card"><div class="row sb"><h2>Staffing grid by task (hours per year)</h2>${can('price') && tk.length ? `<button class="btn sm" onclick="act('pricing.staff',{task:'${tk[0].id}',lcat:'${(p.lcats[0] || {}).id}',hours:960})">+ Row</button>` : ''}</div>
     ${tk.length ? `<div class="tw"><table><tr><th>Task (outline)</th><th>Labor category</th><th>Hours / yr</th><th>Loaded rate</th><th>Total (all years)</th><th></th></tr>${calc.rows.map(s => `<tr><td><select ${ed} onchange="act('pricing.staff',{id:'${s.id}',task:this.value})">${tk.map(n => `<option value="${n.id}" ${s.task === n.id ? 'selected' : ''}>${esc(n.num + ' ' + short(n.title, 40))}</option>`).join('')}</select></td><td><select ${ed} onchange="act('pricing.staff',{id:'${s.id}',lcat:this.value})">${p.lcats.map(l => `<option value="${l.id}" ${s.lcat === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></td><td><input type="number" value="${s.hours}" ${ed} onchange="act('pricing.staff',{id:'${s.id}',hours:+this.value})"></td><td>${money(s.ld)}</td><td>${money(s.tot)}</td><td>${can('price') ? `<button class="btn sm danger" onclick="act('pricing.staffDelete',{id:'${s.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Generate the outline to price by task.</p>'}</div>
-  <div class="card"><h2>Cost / technical realism check</h2><p class="small muted">Compares the seniority the draft claims with the labor mix priced for the same task (feeds gap detector G6).</p>
+  <div class="card" data-tour="realism"><h2>Cost / technical realism check</h2><p class="small muted">Compares the seniority the draft claims with the labor mix priced for the same task (feeds gap detector G6).</p>
     <table><tr><th>Task</th><th>Hours/yr</th><th>Senior+Principal share</th><th>Seniority claims in draft</th><th>Result</th></tr>${real.map(x => `<tr><td>${esc(x.n.num + ' ' + short(x.n.title, 50))}</td><td>${x.hrs.toLocaleString()}</td><td>${Math.round(x.share * 100)}%</td><td>${x.claims}</td><td>${x.flag ? `<span class="${x.hrs ? 'bad-t' : 'warn-t'} small">${esc(x.flag)}</span>` : '<span class="chip ok">consistent</span>'}</td></tr>`).join('')}</table></div>`;
 };
 
@@ -1371,7 +1409,7 @@ V.notifications = p => `<h1>Notifications</h1><p class="sub">Email queue. In the
 /* ---------- Users ---------- */
 V.users = p => `<div class="row sb"><div><h1>Users &amp; Roles</h1><p class="sub">Role-based access, matching the Muster pattern. Demo mode has no passwords.</p></div>${can('manageUsers') ? `<button class="btn pri" onclick="editUser()">+ User</button>` : ''}</div>
   <div class="card"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Owns rows</th><th></th></tr>${D().users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me().id ? ' <span class="chip">you</span>' : ''}</td><td>${esc(u.email)}</td><td>${can('manageUsers') ? `<select onchange="act('users.save',{id:'${u.id}',role:this.value})">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>` : esc(u.role)}</td><td>${p.reqs.filter(r => r.active && r.owner === u.id).length}</td><td>${can('manageUsers') ? `<button class="btn sm" onclick="editUser('${u.id}')">Edit</button><button class="btn sm danger" onclick="if(confirm('Delete user?'))act('users.delete',{id:'${u.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div>
-  <div class="card"><h2>Permission matrix</h2><div class="tw"><table><tr><th>Permission</th>${ROLES.map(r => `<th>${r}</th>`).join('')}</tr>${Object.entries(PERMS).map(([k, rs]) => `<tr><td class="mono">${k}</td>${ROLES.map(r => `<td>${rs.includes(r) ? '<span class="ok-t">✓</span>' : ''}</td>`).join('')}</tr>`).join('')}</table></div>
+  <div class="card" data-tour="perms"><h2>Permission matrix</h2><div class="tw"><table><tr><th>Permission</th>${ROLES.map(r => `<th>${r}</th>`).join('')}</tr>${Object.entries(PERMS).map(([k, rs]) => `<tr><td class="mono">${k}</td>${ROLES.map(r => `<td>${rs.includes(r) ? '<span class="ok-t">✓</span>' : ''}</td>`).join('')}</tr>`).join('')}</table></div>
   <p class="small muted">Writers and other non-viewers can also update status, location and evidence on matrix rows they own.</p></div>`;
 function editUser(id){ const u = id ? D().users.find(x => x.id === id) : {name: '', email: '', role: 'Writer'}; modal(id ? 'Edit user' : 'New user', `<label class="f">Name</label><input id="un" value="${esc(u.name)}"><label class="f">Email</label><input id="ue" value="${esc(u.email)}"><label class="f">Role</label><select id="ur">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>${window.SERVER_MODE ? `<label class="f">${id ? 'New password (leave blank to keep)' : 'Password'}</label><input id="upw" type="password" autocomplete="new-password">` : ''}`, () => { if(!$('#un').value.trim()){ toast('Name is required', 'bad'); return false; } const pl = {id, name: $('#un').value.trim(), email: $('#ue').value.trim(), role: $('#ur').value}; if($('#upw') && $('#upw').value) pl.password = $('#upw').value; return act('users.save', pl, 'User saved'); }); }
 
@@ -1413,6 +1451,194 @@ V.data = p => `<h1>Data &amp; Migration</h1><p class="sub">Everything needed to 
     <li>Optional: add an LLM call for extraction, linking and cited drafting behind the same endpoints, with every output tied to a paragraph ref.</li>
   </ol></div>`;
 function importJson(file){ if(!file) return; file.text().then(json => act('data.import', {json}, 'Imported')); }
+
+/* ---------- Help ---------- */
+const GLOSSARY = [
+  ['Solicitation / RFP', 'The Government\'s request for proposals. Usually organized in the Uniform Contract Format, Sections A–M, plus attachments.'],
+  ['Section C / PWS / SOW', 'The work to be performed: the Performance Work Statement or Statement of Work. Your technical volume must show how you will do each task.'],
+  ['Section L', 'Instructions to offerors: volumes, page limits, font, margins, what to submit and when.'],
+  ['Section M', 'Evaluation factors: what evaluators will score. A Section M subfactor with no response is a scored gap.'],
+  ['Section K', 'Representations and certifications. Missing ones can make a proposal unacceptable.'],
+  ['Shredding', 'Breaking the solicitation into individual requirements, usually every "shall", "must" and "will" statement.'],
+  ['Compliance matrix', 'A table mapping every requirement to where your proposal answers it. Used as a checklist and often submitted with the proposal.'],
+  ['Three-way trace', 'Linking each Section L instruction to its Section M criterion and to the proposal location that answers both.'],
+  ['Amendment (SF-30)', 'A formal change to the solicitation. Every amendment must be reviewed and acknowledged in your submission.'],
+  ['Disqualifier', 'A requirement whose failure can get the proposal rejected before technical evaluation: page limits, format rules, certifications.'],
+  ['Win theme / discriminator', 'A reason the Government should pick you, tied to a customer need and backed by proof.'],
+  ['Proof point', 'Specific, verifiable evidence for a claim: a metric, named method or past-performance result.'],
+  ['Pink / Red / Gold Team', 'Color reviews. Pink checks structure and coverage; Red scores the draft like an evaluator; Gold is final approval.'],
+  ['Strength / Weakness / Deficiency', 'Evaluator findings. A deficiency is a material failure to meet a requirement.'],
+  ['LCAT', 'Labor category, such as Systems Engineer or Program Manager, with its own rate.'],
+  ['Wrap rate', 'Multiplier from direct labor rate to fully loaded rate: fringe, overhead, G&A and fee combined.'],
+  ['Basis of estimate (BOE)', 'Rationale for the hours and labor mix priced for each task.'],
+  ['Cost realism', 'Whether the price is consistent with the technical approach, for example enough senior hours for a senior-heavy approach.']
+];
+const PAGE_GUIDE = [
+  ['dashboard','Dashboard','Days to due, coverage, unassigned rows, Section M orphans, gap flags and items needing rework, plus key facts, the disqualifier checklist, upcoming milestones, coverage by volume and recent activity.'],
+  ['documents','Documents','Upload the base RFP first, then attachments (such as a separate PWS), then amendments in order. Choose "Full conformed RFP" for amendments that reissue the whole document, so deletions are detected.'],
+  ['shred','Shred Review','Check what was extracted. Retire false positives, restore them if needed, or add a paragraph the extractor missed.'],
+  ['matrix','Compliance Matrix','Assign owners, set locations and statuses, and record evidence. Filter by section, type, status or owner. Export the internal version for the team and the submission version for the Government.'],
+  ['amendments','Amendments & Q&A','Review the redline and proposed updates for each amendment, then apply the ones you accept. Track acknowledgments, turn suggested questions into your Q&A log, and record Government answers.'],
+  ['outline','Outline','Generate the outline from Sections L and M, then adjust titles, page budgets, owners and Section M homes. Red banner = a Section M item with no home.'],
+  ['drafts','Drafts & Gap Check','Write each section and save. Gap detectors run on every save. "Insert structure scaffold" gives the Understanding → Approach → Who → Proof pattern.'],
+  ['themes','Win Themes','Record each discriminator with the risk it addresses and its proof, and place it in an outline section. Unplaced or missing themes are flagged.'],
+  ['pricing','Pricing','Set indirect rates and option years, edit LCATs, and staff each task. The realism check compares the seniority claimed in drafts with the labor priced.'],
+  ['reviews','Color Reviews','Add Pink, Red or Gold findings against outline sections. The section owner is notified.'],
+  ['schedule','Schedule','Milestones back-planned from the due date. Edit key facts on the Dashboard if the date is wrong.'],
+  ['notifications','Notifications','Emails created by assignments, amendments and review findings. The PHP build can send them.'],
+  ['users','Users & Roles','Add people and set roles. The permission matrix shows what each role can do.'],
+  ['data','Data & Migration','Export or import JSON backups, set words per page, and see the database schema and API actions.']
+];
+V.help = p => {
+  const gapFix = {G1:'For each task: understanding, methods/tools/decision points, who performs the work.', G2:'Add an outline section for the Section M item, or set its "M home" on the Outline page.', G3:'Attach a metric, named method or past-performance result to the claim.', G4:'Add hours for that labor category in Pricing, or remove it from the approach.', G5:'Cut words or rebalance page budgets. Check whether exhibits count toward the limit.', G6:'Raise senior hours for the task or tone down seniority claims; keep the BOE consistent.', G7:'Place the theme in an evaluated section and use its words in that section\'s draft.', G8:'Rewrite in active voice: "Our team will…".', G10:'Draft the section, or set the requirement back to Drafted / Not started.'};
+  return `${pageHead('Help', 'How to use Proposal Workbench, page by page, plus a glossary of proposal terms.', `<button class="btn pri" onclick="Tour.start()">Start the guided tour</button>`)}
+  <div class="help">
+    <div class="card"><input id="hq" placeholder="Search help…" style="width:100%" oninput="helpFilter(this.value)"></div>
+    <div class="card" data-hs><h2>Getting started in six steps</h2><ol class="steps">
+      <li><b>Load a solicitation.</b> Documents → upload the RFP, or click <i>Load sample RFP + demo data</i> to explore.</li>
+      <li><b>Check the shred.</b> Shred Review → retire anything that isn't a real requirement.</li>
+      <li><b>Generate the outline.</b> Outline → Generate. Fix any Section M orphans before writing.</li>
+      <li><b>Assign owners.</b> Compliance Matrix → set an owner, location and status for each row.</li>
+      <li><b>Write and check.</b> Drafts &amp; Gap Check → write each section and fix the flags.</li>
+      <li><b>Absorb amendments and submit.</b> Upload each amendment, apply the updates, acknowledge it, then export the submission matrix.</li>
+    </ol></div>
+    <div class="card" data-hs><h2>Page guide</h2>${PAGE_GUIDE.map(([r, t, d]) => `<details data-hs><summary>${esc(t)}</summary><div><p>${esc(d)}</p><a class="btn sm" href="#/${r}">Open ${esc(t)}</a></div></details>`).join('')}</div>
+    <div class="card" data-hs><h2>Gap detectors</h2><table><tr><th>Code</th><th>What it flags</th><th>How to fix it</th></tr>${Object.entries(GAPS).map(([k, v]) => `<tr data-hs><td><b>${k}</b></td><td>${esc(v)}</td><td>${esc(gapFix[k] || '')}</td></tr>`).join('')}</table></div>
+    <div class="card" data-hs><h2>Glossary</h2><dl>${GLOSSARY.map(([t, d]) => `<dt data-hs>${esc(t)}</dt><dd data-hs>${esc(d)}</dd>`).join('')}</dl></div>
+    <div class="card" data-hs><h2>Roles</h2><p>Your role is <b>${esc(me().role)}</b>. Admins manage users; Proposal Managers load documents and apply amendments; Volume Leads edit the matrix and outline; Writers draft; Pricers price; Reviewers add findings; Viewers read only. Anyone except Viewers can update rows they own. <a href="#/users">See the permission matrix →</a></p></div>
+    <div class="card" data-hs><h2>Troubleshooting</h2>
+      <details data-hs><summary>A PDF uploaded but no requirements were found</summary><div><p>Scanned PDFs are images with no text layer. Run OCR first (Acrobat → Scan &amp; OCR), or paste the text with <i>Paste text</i>.</p></div></details>
+      <details data-hs><summary>Requirements are split oddly or merged</summary><div><p>Extraction expects numbered paragraphs (L.4.1, C.3.2). Fix individual rows in Shred Review, or paste cleaner text.</p></div></details>
+      <details data-hs><summary>The L/M/PWS links look wrong</summary><div><p>Links are suggested by keyword similarity. Use <i>Rebuild L/M/PWS links</i> after edits, and review links before export.</p></div></details>
+      <details data-hs><summary>"Browser storage is full"</summary><div><p>The standalone version keeps data in this browser. Export a backup from Data &amp; Migration and remove old proposals, or use the PHP version.</p></div></details>
+      <details data-hs><summary>Excel export downloaded a CSV</summary><div><p>The Excel library loads from the internet. Offline, the export falls back to CSV, which opens in Excel.</p></div></details>
+      <details data-hs><summary>"Someone else just changed this proposal"</summary><div><p>PHP version only: another user saved first. The latest copy was loaded; repeat your change.</p></div></details>
+    </div>
+  </div>`;
+};
+function helpFilter(q){
+  q = norm(q);
+  document.querySelectorAll('.help [data-hs]').forEach(el => { el.style.display = !q || norm(el.textContent).includes(q) ? '' : 'none'; if(q && el.tagName === 'DETAILS' && norm(el.textContent).includes(q)) el.open = true; });
+  document.querySelectorAll('.help dt[data-hs]').forEach(dt => { const dd = dt.nextElementSibling; const hit = !q || norm(dt.textContent + ' ' + dd.textContent).includes(q); dt.style.display = dd.style.display = hit ? '' : 'none'; });
+}
+
+/* ---------- About ---------- */
+V.about = p => `${pageHead('About', 'What Proposal Workbench is and how it is built.')}
+  <div class="grid g2">
+    <div class="card"><h2>${esc(APP.name)}</h2>
+      <p>A proposal management workbench for federal solicitations. It turns an RFP and its amendments into a live compliance matrix, a Section M–aligned outline and draft volumes, and checks the drafts for the gaps that keep proposals at "Acceptable."</p>
+      <table><tr><th style="position:static;width:40%">Version</th><td>${esc(APP.version)} (${esc(APP.updated)})</td></tr>
+      <tr><th style="position:static">Build</th><td>${window.SERVER_MODE ? 'PHP/SQLite multi-user server' : 'Standalone HTML (data stays in this browser)'}</td></tr>
+      <tr><th style="position:static">Author</th><td>${esc(APP.author)}</td></tr>
+      <tr><th style="position:static">Source code</th><td><a href="${APP.repo}" target="_blank" rel="noopener">GitHub repository</a></td></tr>
+      <tr><th style="position:static">Live demo</th><td><a href="${APP.demo}" target="_blank" rel="noopener">GitHub Pages</a></td></tr></table></div>
+    <div class="card"><h2>How it works</h2><ul class="small">
+      <li>Documents are parsed in your browser (PDF.js, Mammoth). In the standalone version nothing is uploaded anywhere.</li>
+      <li>Requirements are found by pattern matching on "shall / must / will"; links are suggested by keyword similarity. Always review them.</li>
+      <li>The PHP version adds sign-in, roles, server-side permission checks, file storage, an activity log and email notifications.</li>
+      <li>No AI service is called. AI-assisted extraction and drafting are on the roadmap.</li></ul></div>
+    <div class="card"><h2>What's new in ${esc(APP.version)}</h2><ul class="small">
+      <li>Guided tour for first-time users (Tour button in the header).</li>
+      <li>Help page with a getting-started guide, page guide, gap-detector reference, glossary and troubleshooting.</li>
+      <li>About page; faster gap checks (computed once per screen).</li></ul></div>
+    <div class="card"><h2>Built from these sources</h2><ul class="small">
+      <li><a href="https://www.goveagle.com/blog/technical-volume-common-gaps" target="_blank" rel="noopener">GovEagle — Technical Volume Common Gaps</a></li>
+      <li><a href="https://sas-gps.com/blog/proposal-writing-tips/what-is-a-proposal-compliance-matrix/" target="_blank" rel="noopener">SAS-GPS — Proposal Compliance Matrix</a></li>
+      <li><a href="https://acqnotes.com/acqnote/tasks/proposal-compliance-matrix" target="_blank" rel="noopener">AcqNotes — Proposal Compliance Matrix</a></li>
+      <li><a href="https://contragenix.com/proposal-compliance-matrix-explained/" target="_blank" rel="noopener">Contragenix — Compliance Matrix Explained</a></li>
+      <li><a href="https://info.deltek.com/Creating-Winning-GovCon-Proposals" target="_blank" rel="noopener">Deltek — Creating Winning GovCon Proposals</a></li>
+      <li><a href="https://info.deltek.com/Govt-Proposal-Pricing-101" target="_blank" rel="noopener">Deltek — Government Proposal Pricing 101</a></li>
+      <li><a href="https://www.responsive.io/solutions/proposal-software" target="_blank" rel="noopener">Responsive</a> and <a href="https://proposalbuild.com/" target="_blank" rel="noopener">ProposalBuild</a> (product patterns)</li></ul>
+      <p class="small muted">The sample solicitation is fictional.</p></div>
+  </div>`;
+
+/* =========================================================================
+   Guided tour
+   ========================================================================= */
+const hasDoc = () => P().baseline.length > 0;
+const TOUR_STEPS = [
+  {title: 'Welcome to Proposal Workbench', body: `<p>This 3-minute tour walks you through the full proposal workflow: load an RFP, build the compliance matrix, absorb amendments, write, check and review.</p><p class="small muted">Use <span class="kbd">→</span> / <span class="kbd">←</span> to move and <span class="kbd">Esc</span> to exit. You can restart it any time from the <b>Tour</b> button.</p>`},
+  {sel: '[data-tour="nav"]', title: 'Navigation', body: '<p>Pages follow the proposal lifecycle, top to bottom: <b>Workspace</b> (load and track), <b>Write</b>, then <b>Review &amp; manage</b>. Red counters flag things that need attention.</p>'},
+  {sel: '[data-tour="switcher"]', title: 'Proposals', body: '<p>Each solicitation is its own proposal. Switch between them here; managers can start a new one with <b>+ Proposal</b>.</p>'},
+  {route: 'documents', sel: '#drop', title: 'Step 1 — Load the solicitation', body: () => `<p>Drop the RFP here (PDF, Word or text). The app finds every requirement and key fact and keeps a link to its source paragraph.</p>${hasDoc() ? '<p class="ok-t small">A solicitation is already loaded, so we can keep going.</p>' : '<p>No RFP handy? Load the fictional sample so the rest of the tour has something to show.</p>'}`,
+    action: () => !hasDoc() && can('ingest') ? {label: 'Load the sample RFP for me', run: async () => { await loadDemo(); }} : null},
+  {route: 'dashboard', sel: '.tiles', title: 'Dashboard at a glance', body: '<p>Days to the due date, how many requirements are addressed, unassigned rows, Section M orphans, open gap flags and items an amendment sent back for rework.</p>'},
+  {route: 'dashboard', sel: '[data-tour="facts"]', title: 'Key facts', body: '<p>Due date, questions deadline, NAICS, set-aside, contract type, page limits, font and margins, pulled from the RFP. Fix anything wrong with <b>Edit key facts</b>.</p>'},
+  {route: 'dashboard', sel: '[data-tour="disq"]', title: 'Disqualifier checklist', body: '<p>Page limits, format rules and certifications can get a proposal thrown out before anyone reads it. Each turns green once marked <b>Verified</b> in the matrix.</p>'},
+  {route: 'shred', sel: 'main .para.has', title: 'Step 2 — Check the shred', body: '<p>Highlighted sentences became requirements. <b>Retire</b> false positives, or <b>+ Add as requirement</b> for anything missed. Tabs across the top switch between RFP sections.</p>'},
+  {route: 'matrix', sel: '[data-tour="matrix"]', title: 'Step 3 — Compliance matrix', body: '<p>The control center. Each row links a Section L instruction, its Section M criterion and the PWS task to a proposal location. Set the <b>owner</b>, <b>location</b>, <b>status</b> and <b>evidence</b> for each row.</p>'},
+  {route: 'matrix', sel: '[data-tour="export"]', title: 'Two exports', body: '<p><b>Export internal</b> keeps owners and notes for your team. <b>Export submission matrix</b> strips internal columns so it can go to the Government.</p>'},
+  {route: 'amendments', sel: '[data-tour="amend"]', fallback: '[data-tour="questions"]', title: 'Step 4 — Amendments', body: () => `<p>Each amendment is compared with the current RFP. You see changed dates and page limits, a redline, and proposed matrix updates (new, updated or retired requirements). Apply the ones you accept; owners are notified.</p>${P().amendments.length ? '' : '<p class="small muted">No amendment yet. Upload the sample to see it in action.</p>'}`,
+    action: () => hasDoc() && !P().amendments.length && can('ingest') ? {label: 'Upload sample Amendment 0001', run: async () => { await loadSampleAmendment(); }} : null},
+  {route: 'amendments', sel: '[data-tour="questions"]', title: 'Clarification questions', body: '<p>Vague wording and Section M items with no Section L instruction become suggested questions for the Contracting Officer. Add them to the Q&amp;A log and record the answers.</p>'},
+  {route: 'outline', sel: '.tree', title: 'Step 5 — Outline', body: '<p>Built from the Section L volumes, with every Section M subfactor and PWS task given a home and a page budget. A red banner means a scored item has nowhere to go — fix that before writing.</p>'},
+  {route: 'drafts', sel: '#draft', title: 'Step 6 — Write', body: '<p>Pick a section on the left and write. <b>Insert structure scaffold</b> gives you the Understanding → Approach → Who → Proof pattern evaluators look for.</p>'},
+  {route: 'drafts', sel: '[data-tour="gaps"]', title: 'Gap check on every save', body: '<p>Nine detectors flag common failures: restating the PWS, claims without proof, page-limit breaches, staffing that contradicts the approach, floating win themes and more. Each flag says how to fix it.</p>'},
+  {route: 'themes', sel: 'main .card', title: 'Win themes', body: '<p>Tie each discriminator to a customer concern, a proof point and the section where it will be scored. Themes that only live in the executive summary are flagged.</p>'},
+  {route: 'pricing', sel: '[data-tour="realism"]', title: 'Pricing realism', body: '<p>Labor is priced by task. This check warns when a draft promises senior expertise but the price uses mostly junior hours — a common realism finding.</p>'},
+  {route: 'reviews', sel: 'main .grid', title: 'Color reviews', body: '<p>Pink, Red and Gold Team findings are recorded like an evaluator would: strengths, weaknesses, deficiencies and risks, each tied to a section.</p>'},
+  {route: 'users', sel: '[data-tour="perms"]', title: 'Roles and permissions', body: '<p>Each role sees and edits different things. Use <b>Switch user</b> in the header to try the app as a Writer or Reviewer.</p>'},
+  {route: 'help', sel: '[data-tour="tourbtn"]', title: "You're ready", body: '<p>That\'s the workflow. <b>Help</b> has a page-by-page guide, glossary and troubleshooting; <b>About</b> explains how the app is built. Restart this tour any time with the <b>Tour</b> button.</p>'}
+];
+const Tour = {
+  on: false, i: 0, asked: false,
+  key(){ return 'pw_tour_seen_' + (me() ? me().id : ''); },
+  seen(){ try { return localStorage.getItem(this.key()) === '1'; } catch(e){ return true; } },
+  markSeen(){ try { localStorage.setItem(this.key(), '1'); } catch(e){} },
+  maybeOffer(){
+    if(this.asked || !me() || this.seen()) return;
+    this.asked = true; this.markSeen();
+    setTimeout(() => modal('Welcome to ' + APP.name, `<p>New here? A short guided tour shows you how to go from an RFP to a compliant, reviewed proposal.</p><p class="small muted">You can start it later from the <b>Tour</b> button, or read <b>Help</b>.</p>`, () => { Tour.start(); }, 'Start the tour'), 250);
+  },
+  start(i = 0){ closeModal(); this.on = true; this.i = i; this.markSeen(); document.addEventListener('keydown', this.onKey); window.addEventListener('resize', this.onResize); this.show(); },
+  end(done){
+    this.on = false; ['tour-hl','tour-pop','tour-block'].forEach(id => { const e = document.getElementById(id); if(e) e.remove(); });
+    document.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize);
+    if(done) toast('Tour complete. Help has more detail any time.', 'ok');
+  },
+  step(){ return TOUR_STEPS[this.i]; },
+  async go(d){ const n = this.i + d; if(n < 0) return; if(n >= TOUR_STEPS.length) return this.end(true); this.i = n; await this.show(); },
+  async show(){
+    const s = this.step();
+    if(s.route && route() !== s.route){ location.hash = '#/' + s.route; await sleep(150); }
+    await sleep(30); this.redraw(true);
+  },
+  target(){ const s = this.step(); return (s.sel && document.querySelector(s.sel)) || (s.fallback && document.querySelector(s.fallback)) || null; },
+  redraw(scroll){
+    if(!this.on) return;
+    const s = this.step(), el = this.target();
+    if(el && scroll) el.scrollIntoView({block: 'center', inline: 'nearest'});
+    let blk = document.getElementById('tour-block'), hl = document.getElementById('tour-hl'), pop = document.getElementById('tour-pop');
+    if(!blk){ blk = document.createElement('div'); blk.id = 'tour-block'; document.body.appendChild(blk); }
+    if(!hl){ hl = document.createElement('div'); hl.id = 'tour-hl'; document.body.appendChild(hl); }
+    if(!pop){ pop = document.createElement('div'); pop.id = 'tour-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-live', 'polite'); document.body.appendChild(pop); }
+    const body = typeof s.body === 'function' ? s.body() : s.body;
+    const a = s.action ? s.action() : null;
+    const missing = s.sel && !el ? '<p class="small muted">This part appears once a solicitation is loaded.</p>' : '';
+    const last = this.i === TOUR_STEPS.length - 1;
+    pop.innerHTML = `<div class="prog"><i style="width:${Math.round((this.i + 1) * 100 / TOUR_STEPS.length)}%"></i></div><h3>${esc(s.title)}</h3>${body}${missing}
+      ${a ? `<button class="btn pri sm" id="tour-act" style="margin-top:6px">${esc(a.label)}</button>` : ''}
+      <div class="tf"><button class="btn sm" onclick="Tour.end()">Skip tour</button><span class="small muted">${this.i + 1} of ${TOUR_STEPS.length}</span>
+      <span class="row">${this.i ? '<button class="btn sm" onclick="Tour.go(-1)">Back</button>' : ''}<button class="btn sm pri" onclick="Tour.go(1)">${last ? 'Finish' : 'Next'}</button></span></div>`;
+    if(a) $('#tour-act').onclick = async () => { const b = $('#tour-act'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Working…'; try { await a.run(); } catch(e){ toast(e.message, 'bad'); } await this.show(); };
+    const vw = window.innerWidth, vh = window.innerHeight, pw = pop.offsetWidth, ph = pop.offsetHeight, m = 12;
+    if(!el){ hl.style.display = 'none'; blk.classList.add('dim'); pop.style.left = Math.max(m, (vw - pw) / 2) + 'px'; pop.style.top = Math.max(m, (vh - ph) / 2) + 'px'; return; }
+    blk.classList.remove('dim'); hl.style.display = '';
+    const r = el.getBoundingClientRect(), pad = 6;
+    const top = Math.max(4, r.top - pad), left = Math.max(4, r.left - pad), w = Math.min(vw - 8, r.width + pad * 2), h = Math.min(vh - 8 - top, r.height + pad * 2);
+    Object.assign(hl.style, {top: top + 'px', left: left + 'px', width: w + 'px', height: h + 'px'});
+    let pt, pl;
+    if(top + h + m + ph < vh) pt = top + h + m;
+    else if(top - m - ph > 0) pt = top - m - ph;
+    else if(left + w + m + pw < vw){ pt = Math.max(m, Math.min(vh - ph - m, top)); pl = left + w + m; }
+    else if(left - m - pw > 0){ pt = Math.max(m, Math.min(vh - ph - m, top)); pl = left - m - pw; }
+    else pt = vh - ph - m;
+    if(pl === undefined) pl = Math.max(m, Math.min(vw - pw - m, left));
+    pop.style.top = pt + 'px'; pop.style.left = pl + 'px';
+  },
+  onKey(e){ if(!Tour.on || $('#modal').classList.contains('open')) return; if(e.key === 'ArrowRight') Tour.go(1); else if(e.key === 'ArrowLeft') Tour.go(-1); else if(e.key === 'Escape') Tour.end(); },
+  onResize(){ Tour.redraw(false); }
+};
 
 /* =========================================================================
    7. Sample data (fictional agency)
@@ -1499,7 +1725,7 @@ async function loadDemo(){
   q.themes.push({id: uid('t'), title: 'Zero-disruption transition', risk: 'Operational disruption during transition-in', proof: 'Transitioned 3 programs with no Sev-1 incidents', node: ''});
   q.reviews.push({id: uid('rv'), color: 'Pink', node: byNum('1.1').id || q.outline[1].id, finding: 'Weakness', comment: 'Program management section restates the PWS; no methods, tools or decision points. Evaluators will rate this Acceptable at best.', ts: now(), by: U('Morgan Shaw')});
   log(q, 'Demo data loaded', 'Owners, drafts, staffing, themes and a Pink Team finding');
-  await API.call('project.touch', {}); location.hash = '#/dashboard'; render(); toast('Demo loaded. Next: Documents → Upload sample Amendment 0001.', 'ok');
+  await API.call('project.touch', {}); location.hash = '#/dashboard'; render(); if(!Tour.on) toast('Demo loaded. Next: Documents → Upload sample Amendment 0001.', 'ok');
 }
 async function loadSampleAmendment(){ const r = await act('docs.ingest', {name: 'DES-27-R-0042_Amendment_0001.txt', text: sampleAmendmentText(), kind: 'Amendment', mode: 'full'}); if(r){ location.hash = '#/amendments'; toast(`Amendment 0001: ${r.amendment.changes.length} changes, ${r.amendment.actions.length} proposed updates`, 'ok'); } }
 

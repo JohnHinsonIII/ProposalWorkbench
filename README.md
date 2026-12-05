@@ -14,6 +14,8 @@ Two builds live in this repo:
 3. Click **Load sample RFP + demo data**.
 4. Go to **Documents** and click **Upload sample Amendment 0001** to see amendment impact analysis.
 
+New users are offered a **guided tour** on first sign-in. It walks through the whole workflow in 20 steps and can load the sample RFP and amendment for you. Restart it any time with the **Tour** button. **Help** has a getting-started guide, page guide, gap-detector reference, glossary and troubleshooting. **About** covers version, build and sources.
+
 Data is stored in the browser (localStorage). Use **Data & Migration → Export** to back it up.
 
 ## Features
@@ -28,6 +30,13 @@ Data is stored in the browser (localStorage). Use **Data & Migration → Export*
 | Pricing | LCATs, indirect rate build-up, wrap rate, staffing grid by task, base + option years, cost/technical realism check |
 | Win themes, reviews, schedule | Themes tied to sections and proof; Pink/Red/Gold findings scored like evaluators; schedule back-planned from the due date |
 | Users & roles | Admin, Proposal Manager, Volume Lead, Writer, Pricer, Reviewer, Viewer with a permission matrix |
+| Onboarding & support | Guided tour (spotlight, keyboard navigation, one-click sample data), searchable Help, About page |
+
+## Changelog
+
+- **0.3.0:** guided tour, Help and About pages; gap checks computed once per screen; shared helpers (`qp`, `pageHead`, `APP`).
+- **0.2.0:** PHP/SQLite build (Phase 1).
+- **0.1.0:** standalone POC.
 
 ## Repo layout
 
