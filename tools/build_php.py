@@ -60,13 +60,14 @@ const API = {
 """
 
 BRIDGE_LOGIN = r"""function loginView(){
-  if(Store.demo) return `<div class="login"><h1>Proposal Workbench</h1><p class="sub">Demo mode — pick a user (no passwords). Set DEMO_MODE to false in index.php to require sign-in.</p>
-    ${D().users.map(u => `<div class="u" onclick="act('auth.login',{userId:'${u.id}'})"><div><b>${esc(u.name)}</b><div class="small muted">${esc(u.email)}</div></div><span class="chip">${esc(u.role)}</span></div>`).join('')}</div>`;
-  return `<div class="login"><h1>Proposal Workbench</h1><p class="sub">Sign in to continue.</p>
+  const head = `<div class="brand">${LOGO}Proposal Workbench <small>Proposal management</small></div><h1>Sign in</h1>`;
+  if(Store.demo) return `<div class="authwrap"><div class="login">${head}<p class="sub">Demo mode: pick a user, no password needed. Set DEMO_MODE to false in index.php to require sign-in.</p>
+    ${D().users.map(u => `<div class="u" onclick="act('auth.login',{userId:'${u.id}'})"><div><b>${esc(u.name)}</b><div class="small muted">${esc(u.email)}</div></div><span class="chip">${esc(u.role)}</span></div>`).join('')}</div></div>`;
+  return `<div class="authwrap"><div class="login">${head}
     <form onsubmit="event.preventDefault();act('auth.login',{email:this.email.value,password:this.password.value})">
-    <label class="f">Email</label><input name="email" type="email" autocomplete="username" required>
+    <label class="f">User name or e-mail</label><input name="email" type="email" autocomplete="username" required>
     <label class="f">Password</label><input name="password" type="password" autocomplete="current-password" required>
-    <button class="btn pri" style="margin-top:14px;width:100%">Sign in</button></form></div>`;
+    <button class="btn pri big" style="margin-top:14px;width:100%">Sign in</button></form></div></div>`;
 }
 """
 
@@ -88,7 +89,6 @@ out = swap(out, "const API = {", "async function act(", BRIDGE_API)
 out = swap(out, "function loginView(){", "function newProject(){", BRIDGE_LOGIN)
 out = swap(out, "Store.load(); render();\n</script>", "</script>", BOOT, keep_end=False)
 out = out.replace('<title>Proposal Workbench — POC</title>', '<title>Proposal Workbench</title>')
-out = out.replace('Proposal Workbench<small>POC</small>', 'Proposal Workbench<small>PHP</small>')
 if '\nHTML;' in out: sys.exit('build_php: HTML contains the heredoc terminator')
 
 php = server.rstrip() + "\n\n/* ---------------- App (generated from index.html) ---------------- */\n$HTML = <<<'HTML'\n" + out + "\nHTML;\n\nmain($HTML);\n"

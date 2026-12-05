@@ -34,6 +34,7 @@ Data is stored in the browser (localStorage). Use **Data & Migration → Export*
 
 ## Changelog
 
+- **0.4.0:** restyled to the NexaBridge AI / Muster design system (Manrope, ink + signal yellow, pill badges, yellow tour spotlight); light/dark/system themes and six palettes; user menu.
 - **0.3.0:** guided tour, Help and About pages; gap checks computed once per screen; shared helpers (`qp`, `pageHead`, `APP`).
 - **0.2.0:** PHP/SQLite build (Phase 1).
 - **0.1.0:** standalone POC.
