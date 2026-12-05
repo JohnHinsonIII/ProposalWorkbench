@@ -14,6 +14,8 @@ Two builds live in this repo:
 3. Click **Load sample RFP + demo data**.
 4. Go to **Documents** and click **Upload sample Amendment 0001** to see amendment impact analysis.
 
+**Sample proposals:** Documents (or Help → Training samples) has two fully loaded, fictional federal pursuits for demos and training: *FBS Claims Modernization* (Red Team stage, with an amendment waiting and deliberate gaps to fix) and *OGI SOC & Zero Trust* (Gold Team, nearly final). Each comes with training exercises.
+
 New users are offered a **guided tour** on first sign-in. It walks through the whole workflow in 20 steps and can load the sample RFP and amendment for you. Restart it any time with the **Tour** button. **Help** has a getting-started guide, page guide, gap-detector reference, glossary and troubleshooting. **About** covers version, build and sources.
 
 Data is stored in the browser (localStorage). Use **Data & Migration → Export** to back it up.
@@ -36,6 +38,7 @@ Data is stored in the browser (localStorage). Use **Data & Migration → Export*
 
 ## Changelog
 
+- **0.6.0:** sample proposal library for demos and training: FBS Claims Modernization (RFP, Red Team stage, one amendment pending) and OGI SOC & Zero Trust (RFQ, Gold Team stage), each with exercises; outline places PWS tasks under the best-matching technical subfactor.
 - **0.5.0:** Exports page with ten reports as PDF, Word (.docx) or Excel (.xlsx), Word and Excel generated natively and offline; separate light and dark themes (seven each) with Light/Dark/System mode; responsive layout for iPad portrait and landscape and laptops (slide-out sidebar under 1024px, container-query grids, sticky first column on wide tables, larger touch targets).
 - **0.4.1:** source links removed from the app (kept below in this README).
 - **0.4.0:** restyled to the NexaBridge AI / Muster design system (Manrope, ink + signal yellow, pill badges, yellow tour spotlight); light/dark/system themes and six palettes; user menu.

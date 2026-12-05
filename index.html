@@ -329,7 +329,7 @@ header .btn{white-space:nowrap}
 /* =========================================================================
    App info (edit for branding)
    ========================================================================= */
-const APP = {name: 'Proposal Workbench', version: '0.5.0', updated: 'December 2026', author: 'John H. Hinson III, PhD',
+const APP = {name: 'Proposal Workbench', version: '0.6.0', updated: 'December 2026', author: 'John H. Hinson III, PhD',
   repo: 'https://github.com/JohnHinsonIII/ProposalWorkbench', demo: 'https://johnhinsoniii.github.io/ProposalWorkbench/'};
 
 /* =========================================================================
@@ -605,10 +605,20 @@ function genOutline(p){
   const techKids = nodes.filter(n => n.level === 1 && n.volume === vols[techVi].num);
   const host = techKids.find(n => /approach/i.test(n.title)) || techKids[0] || nodes.find(n => n.volume === vols[techVi].num);
   if(host && keys.length){
-    const share = host.pages ? Math.round(host.pages / keys.length * 2) / 2 : null;
-    keys.forEach((k, j) => {
-      const para = p.baseline.find(x => x.ref === k) || p.baseline.find(x => x.ref.startsWith(k));
-      nodes.splice(nodes.indexOf(host) + 1 + j, 0, {id: uid('o'), num: `${host.num}.${j+1}`, title: `${k.replace(/^PWS\./, 'PWS ')} ${para ? titleOf(para.text) : ''}`.trim(), level: 2, volume: host.volume, parent: host.id, pages: share, owner: '', mParaRef: '', isTask: true, taskRef: k});
+    // place each task under the technical subfactor it matches best (default: the technical approach)
+    const kidTok = new Map(techKids.map(n => [n.id, toks(n.title + ' ' + paraText(p, n.mParaRef))]));
+    const groups = new Map();
+    keys.forEach(k => {
+      const ttxt = p.baseline.filter(x => x.ref === k || x.ref.startsWith(k + '.')).map(x => x.text).join(' '), tt = toks(ttxt);
+      let best = host, bs = 0.06; techKids.forEach(n => { const sc = jacc(tt, kidTok.get(n.id)); if(sc > bs){ bs = sc; best = n; } });
+      if(!groups.has(best.id)) groups.set(best.id, []); groups.get(best.id).push(k);
+    });
+    groups.forEach((ks, hid) => {
+      const h = nodes.find(n => n.id === hid), share = h.pages ? Math.round(h.pages / ks.length * 2) / 2 : null;
+      ks.forEach((k, j) => {
+        const para = p.baseline.find(x => x.ref === k) || p.baseline.find(x => x.ref.startsWith(k));
+        nodes.splice(nodes.indexOf(h) + 1 + j, 0, {id: uid('o'), num: `${h.num}.${j+1}`, title: `${k.replace(/^PWS\./, 'PWS ')} ${para ? titleOf(para.text) : ''}`.trim(), level: 2, volume: h.volume, parent: h.id, pages: share, owner: '', mParaRef: '', isTask: true, taskRef: k});
+      });
     });
   }
   p.outline = nodes;
@@ -973,7 +983,7 @@ function stats(p){
   const a = p.reqs.filter(r => r.active); const done = a.filter(r => ['Addressed','Verified'].includes(r.status)).length;
   return {total: a.length, done, cov: a.length ? Math.round(done * 100 / a.length) : 0, unassigned: a.filter(r => !r.owner).length, noLoc: a.filter(r => !r.location).length, rework: a.filter(r => r.status === 'Needs rework').length, orphanM: p.outline.length ? orphans(p).length : 0, disq: a.filter(r => r.disq)};
 }
-const emptyState = (msg) => `<div class="card"><p>${msg}</p><div class="row"><a class="btn pri" href="#/documents">Go to Documents</a>${can('ingest') ? `<button class="btn" onclick="loadDemo()">Load full demo data</button>` : ''}</div></div>`;
+const emptyState = (msg) => `<div class="card"><p>${msg}</p><div class="row"><a class="btn pri" href="#/documents">Go to Documents</a>${can('ingest') ? `<button class="btn" onclick="loadDemo()">Load quick demo</button><a class="btn" href="#/help">Browse training samples</a>` : ''}</div></div>`;
 
 /* ---------- Dashboard ---------- */
 V.dashboard = p => {
@@ -1029,8 +1039,9 @@ V.documents = p => {
     </div>
     <div class="drop" id="drop"><b>Drop files here</b> or <label class="btn sm" style="display:inline-block">Browse<input type="file" id="dfile" multiple accept=".pdf,.docx,.txt,.md" hidden></label> <button class="btn sm" onclick="pasteDoc()">Paste text</button>
       <div class="small muted" style="margin-top:6px">Base RFP first, then attachments (e.g. a separate PWS), then amendments in order.</div><div id="dstatus" class="small" style="margin-top:8px"></div></div>
-    <div class="row" style="margin-top:12px"><span class="small muted">No RFP handy?</span><button class="btn sm" onclick="loadDemo()">Load sample RFP + demo data</button><button class="btn sm" onclick="loadSampleAmendment()" ${hasBase ? '' : 'disabled'}>Upload sample Amendment 0001</button></div>
+    <div class="row" style="margin-top:12px"><span class="small muted">No RFP handy? Load a full sample from the library below, or:</span><button class="btn sm" onclick="loadDemo()">Load sample RFP + demo data</button><button class="btn sm" onclick="loadSampleAmendment()" ${hasBase ? '' : 'disabled'}>Upload sample Amendment 0001</button></div>
   </div>` : `<div class="card muted">Your role can view documents but not upload them.</div>`}
+  <h2 style="margin-top:6px">Sample proposal library</h2><p class="small muted">Fully loaded federal pursuits at different stages, for demos and training.</p>${sampleCards(false)}
   <div class="card"><h2>Package (${p.docs.length})</h2>${p.docs.length ? `<div class="tw"><table class="mid"><tr><th>Name</th><th>Type</th><th>Version</th><th>Size</th><th>Uploaded</th><th></th></tr>
     ${p.docs.map(d => `<tr><td>${esc(d.name)}</td><td><span class="chip">${esc(d.kind)}</span></td><td>${esc(d.ver)}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td class="small">${fmtDT(d.uploadedAt)}<br><span class="muted">${esc(userName(d.by))}</span></td><td><button class="btn sm" onclick="viewDoc('${d.id}')">View text</button> ${can('ingest') ? `<button class="btn sm danger" onclick="if(confirm('Remove this document record? Extracted requirements stay.'))act('docs.delete',{id:'${d.id}'})">Remove</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nothing uploaded yet.</p>'}</div>`;
 };
@@ -1367,6 +1378,7 @@ V.help = p => {
       <li><span><b>Write and check.</b> Drafts &amp; Gap Check → write each section and fix the flags.</span></li>
       <li><span><b>Absorb amendments and submit.</b> Upload each amendment, apply the updates, acknowledge it, then export the submission matrix.</span></li>
     </ol></div>
+    <div data-hs><h2>Training samples</h2><p class="small muted">Load a sample, then work through its exercises. Each one practices a real proposal skill.</p>${sampleCards(true)}</div>
     <div class="card" data-hs><h2>Page guide</h2>${PAGE_GUIDE.map(([r, t, d]) => `<details data-hs><summary>${esc(t)}</summary><div><p>${esc(d)}</p><a class="btn sm" href="#/${r}">Open ${esc(t)}</a></div></details>`).join('')}</div>
     <div class="card" data-hs><h2>Gap detectors</h2><table><tr><th>Code</th><th>What it flags</th><th>How to fix it</th></tr>${Object.entries(GAPS).map(([k, v]) => `<tr data-hs><td><b>${k}</b></td><td>${esc(v)}</td><td>${esc(gapFix[k] || '')}</td></tr>`).join('')}</table></div>
     <div class="card" data-hs><h2>Glossary</h2><dl>${GLOSSARY.map(([t, d]) => `<dt data-hs>${esc(t)}</dt><dd data-hs>${esc(d)}</dd>`).join('')}</dl></div>
@@ -1403,10 +1415,10 @@ V.about = p => `${pageHead('About', 'What Proposal Workbench is and how it is bu
       <li>The PHP version adds sign-in, roles, server-side permission checks, file storage, an activity log and email notifications.</li>
       <li>No AI service is called. AI-assisted extraction and drafting are on the roadmap.</li></ul></div>
     <div class="card"><h2>What's new in ${esc(APP.version)}</h2><ul class="small">
-      <li>Exports page: ten reports, each as PDF, Word (.docx) or Excel (.xlsx). Word and Excel work offline.</li>
-      <li>Separate light and dark themes: seven of each, plus Light / Dark / System mode.</li>
-      <li>0.4: NexaBridge AI / Muster look. 0.3: guided tour, Help and About.</li></ul></div>
-    <div class="card"><h2>Sample data</h2><p class="small">The sample solicitation (DES-27-R-0042) and amendment are fictional and exist only to demonstrate the workflow.</p></div>
+      <li>Sample proposal library with two fully loaded federal pursuits (FBS claims modernization at Red Team, OGI SOC and Zero Trust at Gold Team) plus training exercises.</li>
+      <li>Outline places each PWS task under the technical subfactor it matches best.</li>
+      <li>0.5: PDF, Word and Excel exports; light and dark themes; iPad and laptop layouts.</li></ul></div>
+    <div class="card"><h2>Sample data</h2><p class="small">The sample solicitations (DES-27-R-0042, FBS-27-R-0108 and OGI-27-Q-0031), agencies, amendments and people are fictional and exist only for demos and training.</p></div>
   </div>`;
 
 /* =========================================================================
@@ -1847,6 +1859,276 @@ async function loadDemo(){
   await API.call('project.touch', {}); location.hash = '#/dashboard'; render(); if(!Tour.on) toast('Demo loaded. Next: Documents → Upload sample Amendment 0001.', 'ok');
 }
 async function loadSampleAmendment(){ const r = await act('docs.ingest', {name: 'DES-27-R-0042_Amendment_0001.txt', text: sampleAmendmentText(), kind: 'Amendment', mode: 'full'}); if(r){ location.hash = '#/amendments'; toast(`Amendment 0001: ${r.amendment.changes.length} changes, ${r.amendment.actions.length} proposed updates`, 'ok'); } }
+
+/* =========================================================================
+   Sample proposal library (fictional federal agencies) — demos and training.
+   Dates are computed relative to the day a sample is loaded.
+   ========================================================================= */
+const dPlus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'}); };
+const FBS_RFP = () => `SOLICITATION, OFFER AND AWARD
+Federal Benefits Service (FBS) - Office of the Chief Information Officer
+Solicitation No. FBS-27-R-0108
+Claims Processing Modernization and Cloud Operations (CPMCO)
+
+SECTION B - SUPPLIES OR SERVICES AND PRICES/COSTS
+B.1 This is a hybrid Firm-Fixed-Price and Time-and-Materials contract. The period of performance consists of one 12-month base period and four 12-month option periods.
+B.2 The Offeror shall price CLINs 0001 through 0006 in Attachment J-2, Price Schedule, using the labor categories in Attachment J-3.
+B.3 Travel shall be priced as a cost-reimbursable CLIN not to exceed $150,000 per year.
+
+SECTION C - DESCRIPTION/SPECIFICATIONS/PERFORMANCE WORK STATEMENT
+C.1 Background. FBS processes more than 4 million benefit claims each year on a 30-year-old mainframe claims system. FBS seeks a contractor to modernize claims processing onto a cloud-native platform while keeping current operations stable.
+C.2 Scope. The Contractor shall provide program management, application modernization, cloud operations, data migration, accessibility, and transition services for the FBS claims portfolio.
+C.3 Tasks
+C.3.1 Program Management. The Contractor shall provide a Program Manager with authority to commit contractor resources. The Contractor shall deliver a Program Management Plan within 30 calendar days of award. The Contractor shall deliver a Monthly Status Report no later than the 10th business day of each month. The Contractor shall maintain an Integrated Master Schedule and risk register updated biweekly.
+C.3.2 Claims Platform Modernization. The Contractor shall re-engineer the legacy COBOL claims adjudication modules into cloud-native microservices. The Contractor shall deliver working software in increments of no more than 30 calendar days. The Contractor shall achieve at least 80 percent automated unit test coverage for all new code.
+C.3.3 Cloud Operations and Security. The Contractor shall operate the claims platform in AWS GovCloud at the FedRAMP High baseline. The Contractor shall maintain 99.9 percent availability for production systems. The Contractor shall support the Government in obtaining and maintaining an Authority to Operate.
+C.3.4 Data Migration and Analytics. The Contractor shall migrate 25 years of claims history with zero loss of records. The Contractor shall reconcile migrated data against source systems and deliver a Data Reconciliation Report for each migration wave.
+C.3.5 Accessibility and User Experience. The Contractor shall ensure all user interfaces conform to the Revised Section 508 Standards. The Contractor shall conduct usability testing with claims examiners before each major release.
+C.3.6 Transition. The Contractor shall complete transition-in within 90 calendar days of award with no disruption to claims processing. The Contractor shall deliver a Transition-Out Plan 120 days before contract expiration.
+
+SECTION K - REPRESENTATIONS, CERTIFICATIONS, AND OTHER STATEMENTS OF OFFERORS
+K.1 The Offeror shall complete all representations and certifications in SAM.gov and shall include a copy of its current SAM registration in Volume IV.
+K.2 The Offeror must be certified as a service-disabled veteran-owned small business at the time of proposal submission.
+K.3 The Offeror must submit a signed Organizational Conflict of Interest (OCI) certification. Failure to submit the OCI certification will render the proposal unacceptable.
+
+SECTION L - INSTRUCTIONS, CONDITIONS, AND NOTICES TO OFFERORS
+L.1 General. Proposals are due no later than ${dPlus(48)} at 2:00 PM ET. Proposals shall be submitted electronically via the FBS Acquisition Portal. Questions shall be submitted in writing no later than ${dPlus(-3)}. This acquisition is a service-disabled veteran-owned small business set-aside under NAICS code 541511.
+L.2 Proposal Organization. The proposal shall consist of four volumes: Volume I – Technical, Volume II – Management, Volume III – Past Performance, and Volume IV – Price.
+L.2.1 Volume I shall not exceed 35 pages. Volume II shall not exceed 20 pages. Volume III shall not exceed 12 pages. Volume IV has no page limit.
+L.3 Format. Text shall be 11-point Arial, single-spaced, with 1-inch margins on all sides. Each page shall include a header with the solicitation number and the Offeror's name. Exhibits and appendices shall count toward page limits.
+L.4 Volume I – Technical Instructions.
+L.4.1 The Offeror shall describe its technical approach to each task in Section C.3, including methods, tools, and decision points.
+L.4.2 The Offeror shall describe its modernization methodology, including how it will decompose the legacy system and sequence releases.
+L.4.3 The Offeror shall describe its data migration approach, including validation and rollback as necessary.
+L.4.4 The Offeror shall provide a draft 12-month release roadmap as an exhibit.
+L.5 Volume II – Management Instructions.
+L.5.1 The Offeror shall provide a staffing plan that identifies key personnel, their roles, qualifications, and availability.
+L.5.2 The Offeror shall provide resumes for the Program Manager, Chief Architect, and Data Migration Lead, not to exceed two pages each.
+L.5.3 The Offeror shall describe its transition-in approach and risk mitigation.
+L.6 Volume III – Past Performance Instructions. The Offeror shall submit no more than three past performance references for contracts of similar size and scope performed within the last five years.
+L.7 Volume IV – Price Instructions. The Offeror shall complete Attachment J-2 and shall provide a basis of estimate for each labor category and hours proposed.
+
+SECTION M - EVALUATION FACTORS FOR AWARD
+M.1 Basis for Award. The Government will award to the Offeror whose proposal represents the best value using a tradeoff process. Technical is more important than Management, which is more important than Past Performance. All non-price factors combined are significantly more important than price.
+M.2 Factor 1 – Technical.
+M.2.1 Subfactor 1 – Technical Approach. The Government will evaluate the Offeror's understanding of each Section C.3 task and the feasibility of its methodology.
+M.2.2 Subfactor 2 – Modernization Methodology. The Government will evaluate the soundness of the Offeror's approach to decomposing the legacy system and sequencing releases.
+M.2.3 Subfactor 3 – Data Migration. The Government will evaluate the Offeror's approach to migrating and reconciling claims history with zero loss of records.
+M.2.4 Subfactor 4 – Accessibility. The Government will evaluate the Offeror's approach to delivering accessible, examiner-centered user interfaces.
+M.3 Factor 2 – Management. The Government will evaluate the staffing plan, the qualifications and availability of key personnel, and the transition-in approach.
+M.4 Factor 3 – Past Performance. The Government will evaluate the recency, relevancy, and quality of the Offeror's past performance.
+M.5 Factor 4 – Price. The Government will evaluate price for reasonableness and realism. The Government will assess whether the proposed labor mix is consistent with the technical approach.
+`;
+const OGI_RFQ = () => `REQUEST FOR QUOTATION
+Office of Grants Integrity (OGI) - Office of Information Security
+Solicitation No. OGI-27-Q-0031
+Security Operations Center and Zero Trust Support Services (SOC-ZT)
+
+SECTION B - SUPPLIES OR SERVICES AND PRICES/COSTS
+B.1 This is a hybrid Labor-Hour and Firm-Fixed-Price order. The period of performance consists of one 12-month base period and two 12-month option periods.
+B.2 The Offeror shall price 24x7 SOC operations as a firm-fixed-price monthly CLIN and all other tasks as labor-hour CLINs in Attachment J-2.
+
+SECTION C - DESCRIPTION/SPECIFICATIONS/PERFORMANCE WORK STATEMENT
+C.1 Background. OGI oversees $40 billion in annual grant funding and operates 60 systems that hold sensitive applicant data. OGI is implementing a zero trust architecture in line with OMB Memorandum M-22-09.
+C.2 Scope. The Contractor shall provide security operations, incident response, vulnerability management, zero trust engineering, threat intelligence, and compliance reporting for all OGI systems.
+C.3 Tasks
+C.3.1 Security Operations Center. The Contractor shall staff and operate a 24x7x365 Security Operations Center. The Contractor shall triage high-severity alerts within 15 minutes. The Contractor shall maintain and tune SIEM detection rules monthly.
+C.3.2 Incident Response. The Contractor shall contain confirmed incidents within 4 hours. The Contractor shall report major incidents to CISA within 1 hour of determination. The Contractor shall deliver an after-action report within 5 business days of each major incident.
+C.3.3 Vulnerability Management and Continuous Monitoring. The Contractor shall scan all assets weekly and remediate critical vulnerabilities within 15 calendar days. The Contractor shall integrate vulnerability findings with the Continuous Diagnostics and Mitigation dashboard.
+C.3.4 Zero Trust Engineering. The Contractor shall implement phishing-resistant multi-factor authentication for all users. The Contractor shall implement network micro-segmentation for high-value assets. The Contractor shall deliver a Zero Trust Implementation Roadmap within 60 calendar days of award.
+C.3.5 Cyber Threat Intelligence. The Contractor shall deliver a weekly threat intelligence briefing tailored to grant-fraud and nation-state threats.
+C.3.6 Reporting and Compliance. The Contractor shall deliver quarterly FISMA metrics and support annual independent assessments.
+
+SECTION K - REPRESENTATIONS, CERTIFICATIONS, AND OTHER STATEMENTS OF OFFERORS
+K.1 The Offeror shall complete all representations and certifications in SAM.gov.
+K.2 Key personnel must hold an active Top Secret clearance at the time of quotation submission. Quotations without cleared key personnel will not be evaluated.
+
+SECTION L - INSTRUCTIONS, CONDITIONS, AND NOTICES TO OFFERORS
+L.1 General. Quotations are due no later than ${dPlus(6)} at 11:00 AM ET. Quotations shall be submitted electronically via the OGI Procurement Portal. Questions shall be submitted in writing no later than ${dPlus(-20)}. This acquisition is conducted using full and open competition under NAICS code 541519.
+L.2 Quotation Organization. The quotation shall consist of four volumes: Volume I – Technical, Volume II – Management, Volume III – Past Performance, and Volume IV – Price.
+L.2.1 Volume I shall not exceed 25 pages. Volume II shall not exceed 10 pages. Volume III shall not exceed 8 pages. Volume IV has no page limit.
+L.3 Format. Text shall be 12-point Calibri, single-spaced, with 1-inch margins on all sides. Each page shall include a header with the solicitation number and the Offeror's name. Exhibits and appendices shall count toward page limits.
+L.4 Volume I – Technical Instructions.
+L.4.1 The Offeror shall describe its approach to 24x7 SOC operations and incident response, including staffing by shift.
+L.4.2 The Offeror shall describe its zero trust engineering approach, including sequencing against the OMB M-22-09 pillars.
+L.4.3 The Offeror shall describe its vulnerability management and continuous monitoring approach.
+L.5 Volume II – Management Instructions.
+L.5.1 The Offeror shall provide a staffing plan with key personnel, clearances, qualifications, and availability.
+L.5.2 The Offeror shall describe its transition-in approach, including how it will assume SOC operations without a coverage gap.
+L.6 Volume III – Past Performance Instructions. The Offeror shall submit no more than three past performance references for cybersecurity operations contracts performed within the last three years.
+L.7 Volume IV – Price Instructions. The Offeror shall complete Attachment J-2 and shall provide a basis of estimate for each labor category.
+
+SECTION M - EVALUATION FACTORS FOR AWARD
+M.1 Basis for Award. The Government will award to the Offeror whose quotation represents the best value using a tradeoff process. Technical is more important than Management and Past Performance combined. All non-price factors combined are more important than price.
+M.2 Factor 1 – Technical.
+M.2.1 Subfactor 1 – SOC Operations and Incident Response. The Government will evaluate the Offeror's approach to continuous monitoring, alert triage, and incident containment.
+M.2.2 Subfactor 2 – Zero Trust Engineering. The Government will evaluate the feasibility of the Offeror's zero trust roadmap and its alignment to the OMB M-22-09 pillars.
+M.2.3 Subfactor 3 – Vulnerability Management. The Government will evaluate the Offeror's approach to vulnerability scanning, prioritization, and remediation.
+M.3 Factor 2 – Management. The Government will evaluate the staffing plan, cleared key personnel, and transition approach.
+M.4 Factor 3 – Past Performance. The Government will evaluate the recency, relevancy, and quality of the Offeror's past performance.
+M.5 Factor 4 – Price. The Government will evaluate price for reasonableness. The Government will assess whether shift staffing is sufficient for 24x7 coverage.
+`;
+function sampleKit(q){
+  const h = {
+    U: n => (D().users.find(u => u.name === n) || {}).id || '',
+    task: ref => q.outline.find(o => o.isTask && o.taskRef === ref),
+    m: ref => q.outline.find(o => o.mParaRef === ref),
+    vol: n => q.outline.find(o => o.level === 0 && String(o.volume) === n),
+    L: n => (q.lcats.find(l => l.name === n) || {}).id,
+    ago: d => new Date(Date.now() - d * 864e5).toISOString(),
+    reqs: (secs, re) => q.reqs.filter(r => r.active && (!secs || secs.includes(r.section)) && (!re || re.test(r.paraRef + ' ' + r.text))),
+    draft: (node, text) => { if(node) q.drafts[node.id] = text.trim().split('\n').map(l => l.trim()).join('\n'); },
+    staff: (node, lcat, hours) => { if(node && h.L(lcat)) q.staffing.push({id: uid('s'), task: node.id, lcat: h.L(lcat), hours}); },
+    status: (list, st, ev) => list.forEach(r => { r.status = st; if(ev) r.evidence = ev; }),
+    review: (color, node, finding, comment, who, days) => { if(node) q.reviews.unshift({id: uid('rv'), color, node: node.id, finding, comment, ts: h.ago(days), by: h.U(who)}); },
+    qa: (question, answer, affects, days) => q.qa.push({id: uid('q'), question, answer, status: answer ? 'Answered' : 'Submitted', affects, ts: h.ago(days), by: h.U('Pat Rivera')}),
+    theme: (title, risk, proof, node) => q.themes.push({id: uid('t'), title, risk, proof, node: node ? node.id : ''}),
+    ownAll: map => q.reqs.filter(r => r.active).forEach(r => { r.owner = h.U(map(r)); })
+  };
+  return h;
+}
+function setupFBS(q){
+  const h = sampleKit(q);
+  q.created = h.ago(24);
+  q.lcats.push({id: uid('l'), name: 'Data Engineer', level: 'Mid', rate: 68}, {id: uid('l'), name: 'Cloud Security Engineer', level: 'Senior', rate: 92});
+  q.outline.forEach(n => { n.owner = h.U(n.level === 0 ? (/price/i.test(n.title) ? 'Jordan Diaz' : n.volume === 'I' ? 'Sam Lee' : 'Pat Rivera') : n.isTask ? 'Alex Kim' : n.volume === 'I' ? 'Sam Lee' : 'Pat Rivera'); });
+  h.ownAll(r => r.section === 'B' || /price|basis of estimate/i.test(r.text) ? 'Jordan Diaz' : ['C','PWS'].includes(r.section) ? 'Alex Kim' : r.section === 'K' ? 'Pat Rivera' : r.section === 'M' || /Volume I\b|technical|modernization|migration/i.test(r.text) ? 'Sam Lee' : 'Pat Rivera');
+  h.reqs(['L'], /point|margin|header|exceed|count toward/i).forEach(r => r.status = 'Verified');
+  h.status(h.reqs(['K'], /SAM|veteran/), 'Addressed', 'SAM registration current; VetCert certification on file');
+  h.status(h.reqs(['C'], /^C\.3\.1/), 'Addressed', 'PMP template from VA claims program; MSR delivered on time 48/48 months');
+  h.status(h.reqs(['C'], /^C\.3\.2/), 'Addressed', 'Strangler-fig pattern used on two benefits systems; 84% unit coverage');
+  h.status(h.reqs(['C'], /^C\.3\.3/), 'Drafted');
+  h.status(h.reqs(['C'], /^C\.3\.4/), 'Drafted');
+  h.status(h.reqs(['M'], /M\.2\.[12]/), 'Addressed');
+  const t1 = h.task('C.3.1'), t2 = h.task('C.3.2'), t3 = h.task('C.3.3'), t4 = h.task('C.3.4'), t5 = h.task('C.3.5');
+  h.draft(h.m('M.2.1'), `Our team understands that FBS must modernize a 30-year-old claims system without slowing the 4 million claims examiners process each year. Our approach keeps today's mainframe stable while we move adjudication to cloud-native services one capability at a time.
+  We organize the work in four integrated tracks: program management, platform modernization, cloud operations, and data migration. Each track has a named lead, shared release gates, and a single Integrated Master Schedule.`);
+  h.draft(t1, `Our Program Manager, a certified PMP with 14 years of federal benefits experience, has authority to commit company resources without corporate approval. We deliver the Program Management Plan in 21 days, nine days ahead of the requirement, using the plan we built for a comparable claims program.
+  We publish the Monthly Status Report by the 8th business day and update the Integrated Master Schedule and risk register every two weeks in a shared workspace. On our last benefits contract we delivered 48 of 48 monthly reports on time and closed 92% of risks before they became issues.`);
+  h.draft(t2, `Our Solution Architect leads a strangler-fig modernization: we wrap the COBOL adjudication modules with APIs, then replace them service by service while both systems run in parallel. Each 3-week increment ends with a production-ready release and a demo to claims examiners.
+  We enforce 85% automated unit test coverage in the pipeline, above the 80% requirement, and block merges that fall below it. On a comparable benefits system we retired 11 of 14 legacy modules in 18 months with zero unplanned claims downtime. Our senior architects and certified, expert engineers make every design decision.`);
+  h.draft(t3, `Our Cloud Security Engineer operates the platform in AWS GovCloud at the FedRAMP High baseline using infrastructure as code, so every environment is reproducible and auditable. We monitor availability against a 99.95% internal target.
+  We support the Authority to Operate with a continuously updated System Security Plan, monthly POA&M reviews, and evidence collected automatically from the pipeline.`);
+  h.draft(t4, `The Contractor shall migrate 25 years of claims history with zero loss of records. The Contractor shall reconcile migrated data against source systems and deliver a Data Reconciliation Report for each migration wave. Our proven processes and robust tools ensure success. Data is validated and errors are corrected by the team as they are found.`);
+  h.draft(h.m('M.2.2'), `We decompose the legacy system by business capability, not by code module, so each release delivers something examiners can use. We sequence releases by risk and value: intake and eligibility first, then adjudication rules, then payments, which has the most downstream dependencies.
+  Our senior architects and expert engineers bring seasoned, certified modernization experience to every release decision.`);
+  h.draft(h.m('M.3'), `Our staffing plan assigns a named lead to each PWS task. Key personnel are the Program Manager, Chief Architect and Data Migration Lead; all three are committed full time from day one. We transition in over 90 days in three phases (shadow, parallel, lead), with no change to claims processing.`);
+  h.reqs(['M'], /^M\.2\.4/).forEach(r => { r.lRef = ''; });
+  h.staff(t1, 'Program Manager', 1920); h.staff(t1, 'Business Analyst', 960);
+  h.staff(t2, 'Solution Architect', 960); h.staff(t2, 'Systems Engineer', 3840); h.staff(t2, 'Junior Developer', 5760); h.staff(t2, 'QA/Test Analyst', 1920);
+  h.staff(t3, 'Cloud Security Engineer', 1920); h.staff(t3, 'Systems Engineer', 1920);
+  h.staff(t4, 'Data Engineer', 3840);
+  h.staff(t5, '508 Accessibility Specialist', 960);
+  q.rates = {...q.rates, fringe: 31, oh: 18, ga: 9, fee: 8, esc: 3, optYears: 4};
+  h.theme('Strangler-fig modernization with zero claims downtime', 'A big-bang cutover could stop claims processing', 'Retired 11 of 14 legacy modules in 18 months with zero unplanned downtime', h.m('M.2.2'));
+  h.theme('FedRAMP High operations on day one', 'ATO delays could hold up releases', 'Operated 3 FedRAMP High systems; ATO evidence automated from the pipeline', t3);
+  h.theme('Examiner-centered design', 'New screens that slow examiners hurt claim backlogs', 'Usability testing cut task time 22% on a comparable system', null);
+  h.review('Pink', t4, 'Weakness', 'Data migration section repeats the PWS word for word and offers no method, tools or validation approach. Evaluators will rate this Acceptable at best.', 'Morgan Shaw', 9);
+  h.review('Pink', t2, 'Significant Strength', 'Strangler-fig approach with parallel run and a measurable track record. Keep the 11-of-14 metric prominent.', 'Morgan Shaw', 9);
+  h.review('Red', h.m('M.2.2'), 'Risk', 'Methodology claims senior and expert staff, but the price volume is heavy on junior developers. Expect a realism concern.', 'Morgan Shaw', 2);
+  h.review('Red', h.m('M.2.4') || h.vol('I'), 'Deficiency', 'Nothing addresses Subfactor 4 (Accessibility) yet. Section L has no instruction for it, so confirm with the CO where it belongs and draft it.', 'Pat Rivera', 2);
+  h.qa('Can the 12-month release roadmap exhibit be submitted on 11x17 paper?', 'No. All pages must be 8.5x11. Amendment 0001 also changes the roadmap to 18 months.', 'L.4.4', 14);
+  h.qa('Is Volume II limited to 20 pages including resumes?', 'Resumes are excluded. Amendment 0001 raises the Volume II limit to 25 pages.', 'L.2.1, L.5.2', 14);
+  h.qa('Section M.2.4 evaluates accessibility, but Section L has no matching instruction. Where should offerors address it?', '', 'M.2.4', 4);
+  mail(q, h.U('Alex Kim'), `[${q.name}] Pink Team: data migration needs a rewrite`, 'Morgan Shaw rated C.3.4 a Weakness. See Color Reviews.');
+  mail(q, h.U('Jordan Diaz'), `[${q.name}] Red Team realism risk`, 'Senior claims in the methodology are not reflected in the labor mix.');
+  log(q, 'Sample loaded', 'FBS claims modernization — Red Team stage');
+}
+function setupOGI(q){
+  const h = sampleKit(q);
+  q.created = h.ago(40);
+  q.lcats = [['Program Manager','Principal',118],['Zero Trust Architect','Principal',128],['Incident Responder','Senior',98],['Threat Intelligence Analyst','Senior',92],['SOC Analyst Tier 2','Mid',74],['SOC Analyst Tier 1','Junior',56],['Vulnerability Analyst','Mid',78],['Compliance Analyst','Mid',70]].map(([name, level, rate]) => ({id: uid('l'), name, level, rate}));
+  q.outline.forEach(n => { n.owner = h.U(n.level === 0 ? (/price/i.test(n.title) ? 'Jordan Diaz' : 'Pat Rivera') : n.isTask ? 'Alex Kim' : 'Sam Lee'); });
+  h.ownAll(r => r.section === 'B' || /price|basis of estimate/i.test(r.text) ? 'Jordan Diaz' : ['C','PWS'].includes(r.section) ? 'Alex Kim' : r.section === 'K' ? 'Pat Rivera' : 'Sam Lee');
+  h.status(q.reqs.filter(r => r.active), 'Verified', 'Gold Team verified');
+  h.status(h.reqs(['C'], /^C\.3\.5/), 'Addressed', 'Weekly brief sample in appendix B');
+  h.status(h.reqs(['M'], /M\.5/), 'Addressed');
+  h.status(h.reqs(['L'], /^L\.7/), 'Drafted');
+  const T = ref => h.task(ref);
+  h.draft(h.m('M.2.1'), `Our SOC protects OGI's grant systems around the clock with a follow-the-sun model staffed from two cleared facilities. We combine SIEM analytics with automated playbooks so analysts spend their time on real threats, not noise.`);
+  h.draft(T('C.3.1'), `We staff the SOC 24x7x365 with three shifts of two SOC Analyst Tier 1 staff and one SOC Analyst Tier 2 lead, backed by an on-call Incident Responder. Automated enrichment triages 70% of alerts before a person sees them.
+  We acknowledge high-severity alerts in a median of 6 minutes, well inside the 15-minute requirement, and review every SIEM detection rule monthly with the Threat Intelligence Analyst. On a comparable civilian agency SOC we cut false positives 41% in the first quarter.`);
+  h.draft(T('C.3.2'), `Our Incident Responders contain confirmed incidents in a median of 2.5 hours using pre-approved containment playbooks for the 12 most common attack patterns. We notify CISA within 45 minutes of a major-incident determination through a scripted reporting workflow.
+  Each major incident closes with an after-action report in 3 business days that tracks lessons learned to completion.`);
+  h.draft(T('C.3.3'), `Our Vulnerability Analysts scan every asset weekly with authenticated scans and prioritize findings by exploitability and asset value, not CVSS alone. We remediate critical vulnerabilities in an average of 9 days and feed every finding to the CDM dashboard through its API.`);
+  h.draft(T('C.3.4'), `Our Zero Trust Architect sequences work across the five M-22-09 pillars, starting with identity because phishing-resistant MFA closes the most common attack path. We roll out FIDO2 authenticators to all 2,100 users in 120 days and micro-segment the 9 high-value assets first.
+  We deliver the Zero Trust Implementation Roadmap in 45 days, 15 days early, with measurable milestones for each pillar.`);
+  h.draft(T('C.3.5'), `Our Threat Intelligence Analyst publishes a weekly briefing that maps grant-fraud schemes and nation-state campaigns to OGI's own systems, with recommended detections the SOC adds that week.`);
+  h.draft(T('C.3.6'), `Our Compliance Analyst produces quarterly FISMA metrics directly from SOC and CDM data, and prepares evidence packages so annual independent assessments finish on schedule. We supported 6 clean FISMA audits in the past 3 years.`);
+  h.draft(h.m('M.2.2'), `Our zero trust roadmap is feasible because it reuses OGI's existing identity provider and CDM tooling. Each pillar has an owner, a 30-60-90 day milestone and a measurable exit criterion that OGI can verify.`);
+  h.draft(h.m('M.2.3'), `We reduce exposure, not just finding counts: we track mean time to remediate by asset criticality and report it monthly. Our current civilian SOC reduced critical exposure windows 58% in one year.`);
+  h.draft(h.vol('I'), `Volume I describes how our cleared team will run OGI's SOC, respond to incidents, manage vulnerabilities and deliver zero trust, organized to match Section M.`);
+  h.draft(h.vol('II'), `Volume II presents our staffing plan, cleared key personnel and a transition approach with no SOC coverage gap.`);
+  h.draft(h.vol('III'), `Volume III provides three recent, relevant cybersecurity operations references.`);
+  h.draft(h.vol('IV'), `Volume IV contains the completed Attachment J-2, a basis of estimate for each labor category, and SAM.gov representations and certifications.`);
+  h.draft(h.m('M.3'), `Our cleared team is ready on day one. Our three key personnel (Program Manager, Zero Trust Architect and Incident Response Lead) hold active Top Secret clearances and are committed full time. We assume SOC operations with a 30-day overlap so there is no coverage gap at cutover.`);
+  h.draft(h.m('M.4'), `Three cybersecurity operations references from the past three years, each a 24x7 SOC for a civilian agency, all rated Exceptional or Very Good in CPARS.`);
+  h.draft(h.m('M.5'), `Our price reflects 9 analyst seats per day across three shifts plus surge capacity, consistent with the staffing described in Volume I.`);
+  h.staff(T('C.3.1'), 'SOC Analyst Tier 1', 17520); h.staff(T('C.3.1'), 'SOC Analyst Tier 2', 8760);
+  h.staff(T('C.3.2'), 'Incident Responder', 3840);
+  h.staff(T('C.3.3'), 'Vulnerability Analyst', 3840);
+  h.staff(T('C.3.4'), 'Zero Trust Architect', 1920); h.staff(T('C.3.4'), 'SOC Analyst Tier 2', 960);
+  h.staff(T('C.3.5'), 'Threat Intelligence Analyst', 1920);
+  h.staff(T('C.3.6'), 'Compliance Analyst', 1920); h.staff(T('C.3.6'), 'Program Manager', 1920);
+  q.rates = {...q.rates, fringe: 29, oh: 22, ga: 10, fee: 7, esc: 3, optYears: 2};
+  h.theme('Median 6-minute alert acknowledgment', 'Slow triage lets intrusions spread', 'Median 6 minutes across 14 months on a civilian agency SOC', T('C.3.1'));
+  h.theme('Phishing-resistant MFA in 120 days', 'Credential theft is the top attack path', 'FIDO2 rollout to 2,100 users in 120 days on a comparable agency', T('C.3.4'));
+  h.theme('Cleared team ready on day one', 'Clearance delays could leave the SOC understaffed', 'All key personnel and 80% of analysts hold active TS clearances', h.m('M.3'));
+  h.review('Pink', T('C.3.1'), 'Strength', 'Shift model and automated triage are clear and measurable.', 'Morgan Shaw', 21);
+  h.review('Red', T('C.3.4'), 'Significant Strength', 'Pillar sequencing tied to M-22-09 with early roadmap delivery. Strong discriminator.', 'Morgan Shaw', 10);
+  h.review('Red', h.m('M.5'), 'Weakness', 'Price narrative was thin. Resolved: added seat math (9 analysts per day) consistent with Volume I.', 'Morgan Shaw', 10);
+  h.review('Gold', h.vol('I'), 'Strength', 'Volume I is compliant, within page limits, and every Section M subfactor has a clear home. Approved for production.', 'Pat Rivera', 1);
+  h.review('Gold', T('C.3.5'), 'Risk', 'Weekly brief sample is referenced but the appendix is not final. Confirm it counts toward the page limit.', 'Pat Rivera', 1);
+  h.qa('Must all SOC analysts hold Top Secret clearances, or only key personnel?', 'Only key personnel at submission. Analysts need a favorable Tier 2 investigation within 90 days of start.', 'K.2', 30);
+  h.qa('May the Zero Trust Roadmap be delivered as a slide deck?', 'Yes, with a narrative summary of no more than 10 pages.', 'C.3.4', 30);
+  h.qa('Is the 4-hour containment requirement measured from detection or from confirmation?', 'From confirmation of an incident.', 'C.3.2', 30);
+  h.qa('Will the Government extend the due date to allow time for the new insider-threat requirement?', 'Yes. Amendment 0001 extends the due date by one week.', 'L.1', 22);
+  log(q, 'Sample loaded', 'OGI SOC and Zero Trust RFQ — Gold Team stage');
+}
+const SAMPLES = [
+  {id: 'des', name: 'Demo — DES Enterprise Integration (EISS)', agency: 'Department of Example Services', type: 'RFP · hybrid FFP/T&M · small business set-aside', stage: 'Early writing', desc: 'The short demo used by the guided tour: a few drafts, starter pricing and one Pink Team finding. Upload its sample amendment yourself.',
+    exercises: ['Upload Amendment 0001 from Documents and apply it.', 'Fix the G1 and G3 flags in the program management draft.', 'Assign the unassigned matrix rows.']},
+  {id: 'fbs', name: 'FBS Claims Modernization (CPMCO)', agency: 'Federal Benefits Service', type: 'RFP · hybrid FFP/T&M · SDVOSB set-aside · 5 years', stage: 'Red Team in progress', file: 'FBS-27-R-0108_RFP.txt', rfp: FBS_RFP,
+    desc: 'A large application-modernization pursuit midway through writing: two amendments (one applied, one waiting for review), partial drafts, a realism problem and a Section M subfactor with no Section L instruction.',
+    amendments: [
+      {file: 'FBS-27-R-0108_Amendment_0001.txt', apply: true, ack: true, text: t => t.replace('Solicitation No. FBS-27-R-0108', 'Solicitation No. FBS-27-R-0108 Amendment 0001').replace(dPlus(48), dPlus(55)).replace('Volume II shall not exceed 20 pages', 'Volume II shall not exceed 25 pages').replace('a draft 12-month release roadmap', 'a draft 18-month release roadmap').replace('The Contractor shall support the Government in obtaining and maintaining an Authority to Operate.', 'The Contractor shall support the Government in obtaining and maintaining an Authority to Operate. The Contractor shall implement continuous monitoring in accordance with the FBS Information Security Continuous Monitoring strategy.')},
+      {file: 'FBS-27-R-0108_Amendment_0002.txt', apply: false, text: t => t.replace('Amendment 0001', 'Amendment 0002').replace('Technical is more important than Management, which is more important than Past Performance.', 'Technical is more important than Management, which is equal in importance to Past Performance.').replace('the Program Manager, Chief Architect, and Data Migration Lead', 'the Program Manager, Chief Architect, Data Migration Lead, and Cloud Security Lead').replace('L.4.4 The Offeror shall provide a draft 18-month release roadmap as an exhibit.', 'L.4.4 The Offeror shall provide a draft 18-month release roadmap as an exhibit.\nL.4.5 The Offeror shall describe its approach to accessibility, including Section 508 conformance testing and usability testing with claims examiners.')}
+    ], setup: setupFBS,
+    exercises: ['Review Amendment 0002 on the Amendments page: what changed in Section M, and which rows need new owners?', 'Rewrite the data migration draft (1.x C.3.4) to clear the G1 and G3 flags the Pink Team found.', 'Resolve the Red Team realism risk: rebalance senior hours in Pricing or soften the claims in the methodology.', 'Find the Section M subfactor with no home and no Section L instruction, then draft it.', 'Place the floating "Examiner-centered design" theme in an evaluated section.']},
+  {id: 'ogi', name: 'OGI SOC & Zero Trust (SOC-ZT)', agency: 'Office of Grants Integrity', type: 'RFQ · hybrid LH/FFP · full and open · 3 years', stage: 'Gold Team, nearly final', file: 'OGI-27-Q-0031_RFQ.txt', rfp: OGI_RFQ,
+    desc: 'A cybersecurity operations quote days from submission: amendment applied and acknowledged, every section drafted with proof points, staffing priced by shift, Q&A answered and Gold Team findings recorded.',
+    amendments: [
+      {file: 'OGI-27-Q-0031_Amendment_0001.txt', apply: true, ack: true, text: t => t.replace('Solicitation No. OGI-27-Q-0031', 'Solicitation No. OGI-27-Q-0031 Amendment 0001').replace(dPlus(6), dPlus(13)).replace('Volume II shall not exceed 10 pages', 'Volume II shall not exceed 12 pages').replace('The Contractor shall maintain and tune SIEM detection rules monthly.', 'The Contractor shall maintain and tune SIEM detection rules monthly. The Contractor shall provide a dedicated insider-threat analyst during business hours.')}
+    ], setup: setupOGI,
+    exercises: ['Run the final pre-flight: open the Dashboard and confirm every disqualifier is green.', 'Clear the last open items (the Gold Team risk on C.3.5 and the drafted price instruction).', 'Export the submission compliance matrix and the full proposal package (Exports page).', 'Find where the amendment\'s new insider-threat requirement is answered, and add it if it is not.']}
+];
+async function loadSampleProposal(id){
+  if(id === 'des') return loadDemo();
+  const S = SAMPLES.find(s => s.id === id); if(!S) return;
+  if(!can('ingest')){ toast('Only an Admin or Proposal Manager can load sample proposals.', 'bad'); return; }
+  if(D().projects.some(p => p.name === S.name) && !confirm(`"${S.name}" is already loaded. Load another copy?`)) return;
+  try {
+    toast('Loading ' + S.name + '…');
+    await API.call('projects.create', {name: S.name});
+    let text = S.rfp();
+    await API.call('docs.ingest', {name: S.file, text, kind: 'Base RFP', mode: 'full'});
+    await API.call('outline.generate', {});
+    for(const a of S.amendments){
+      text = a.text(text);
+      const r = await API.call('docs.ingest', {name: a.file, text, kind: 'Amendment', mode: 'full'});
+      if(a.apply){ await API.call('amend.apply', {id: r.amendment.id, selected: r.amendment.actions.map(x => x.id)}); if(a.ack) await API.call('amend.ack', {id: r.amendment.id, ack: true}); }
+    }
+    S.setup(P());
+    await API.call('project.touch', {});
+    location.hash = '#/dashboard'; render();
+    if(!Tour.on) toast(`${S.name} loaded (${S.stage}). See Help → Training samples for exercises.`, 'ok');
+  } catch(e){ toast('Could not load the sample: ' + e.message, 'bad'); console.error(e); render(); }
+}
+const sampleCards = (withExercises) => `<div class="grid g3" style="align-items:stretch">${SAMPLES.map(S => `<div class="card" style="display:flex;flex-direction:column"><div class="row sb" style="align-items:center"><span class="chip ${S.id === 'ogi' ? 'ok' : S.id === 'fbs' ? 'warn' : ''}">${esc(S.stage)}</span></div>
+  <h2 style="margin-top:8px">${esc(S.name)}</h2><p class="small muted" style="margin:0 0 6px">${esc(S.agency)} · ${esc(S.type)}</p><p class="small">${esc(S.desc)}</p>
+  ${withExercises ? `<details style="margin-bottom:12px"><summary class="small"><b>Training exercises (${S.exercises.length})</b></summary><ol class="small">${S.exercises.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}
+  ${can('ingest') ? `<button class="btn pri sm" style="margin-top:auto;align-self:flex-start" onclick="loadSampleProposal('${S.id}')">Load this sample</button>` : '<p class="small muted">Ask an Admin or Proposal Manager to load samples.</p>'}</div>`).join('')}</div>
+  <p class="small muted">Sample agencies, solicitations and people are fictional. Each sample loads as its own proposal; switch between them with the proposal picker in the header. Dates are set relative to today.</p>`;
 
 /* =========================================================================
    8. Boot
