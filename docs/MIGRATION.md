@@ -1,5 +1,7 @@
 # Migration to PHP/SQLite
 
+**Status:** Phase 1 is done. `php/index.php` stores each proposal as one JSON document with server-side auth, roles, permission checks, uploads, an activity log and a mail queue. The schema below is the Phase 2 target (normalized tables).
+
 ## SQLite schema
 
 ```sql

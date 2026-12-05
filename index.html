@@ -648,6 +648,8 @@ const Handlers = {
   'reviews.save': rv => { need('review'); const p = P(); const r = {...rv, id: uid('rv'), ts: now(), by: me().id}; p.reviews.unshift(r); const n = p.outline.find(x => x.id === rv.node); if(n && n.owner) mail(p, n.owner, `[${p.name}] ${rv.color} Team ${rv.finding} on ${n.num}`, rv.comment); log(p, 'Review finding added', `${rv.color}: ${rv.finding}`); },
   'reviews.delete': ({id}) => { need('review'); const p = P(); p.reviews = p.reviews.filter(x => x.id !== id); },
   'settings.update': s => { Object.assign(P().settings, s); },
+  'project.touch': () => { need('ingest'); },
+  'matrix.exported': ({kind}) => { log(P(), 'Matrix exported', kind); },
   'mail.markSent': ({id}) => { const m = P().mail.find(x => x.id === id); if(m) m.status = 'Sent (simulated)'; },
   'data.import': ({json}) => { need('manageUsers'); const d = JSON.parse(json); if(d.projects && d.users){ Store.data = {...d, currentUserId: d.users.find(u => u.id === D().currentUserId) ? D().currentUserId : d.users[0].id}; } else if(d.docs && d.reqs){ d.id = uid('p'); D().projects.push(d); D().currentProjectId = d.id; } else throw new Error('Unrecognized file.'); },
   'data.reset': () => { need('manageUsers'); const u = me().name; Store.data = seed(); Store.data.currentUserId = (Store.data.users.find(x => x.name === u) || Store.data.users[0]).id; }
@@ -807,7 +809,7 @@ async function ingestFiles(files){
   const kind = $('#dkind').value, mode = $('#dmode').value, st = $('#dstatus');
   for(const f of files){
     st.innerHTML = `<span class="spin"></span> Reading ${esc(f.name)}…`;
-    try { const text = await readFile(f); if(!text.trim()) throw new Error('No text found (scanned PDFs need OCR first).'); const r = await act('docs.ingest', {name: f.name, text, kind, mode}); if(r) toast(kind === 'Amendment' ? `${f.name}: ${r.amendment.changes.length} changes found — review on the Amendments page` : `${f.name}: ${r.reqs || 0} requirements extracted`, 'ok'); }
+    try { const text = await readFile(f); if(window.SERVER_MODE){ try { await srv('docs.upload', {projectId: P().id, kind}, f); } catch(e){ toast(f.name + ': original file not stored — ' + e.message, 'bad'); } } if(!text.trim()) throw new Error('No text found (scanned PDFs need OCR first).'); const r = await act('docs.ingest', {name: f.name, text, kind, mode}); if(r) toast(kind === 'Amendment' ? `${f.name}: ${r.amendment.changes.length} changes found — review on the Amendments page` : `${f.name}: ${r.reqs || 0} requirements extracted`, 'ok'); }
     catch(e){ toast(f.name + ': ' + e.message, 'bad'); }
   }
   if(kind === 'Amendment') location.hash = '#/amendments';
@@ -889,7 +891,7 @@ async function exportMatrix(kind){
     const keys = Object.keys(rows[0] || {}); const csv = [keys.join(','), ...rows.map(r => keys.map(k => '"' + String(r[k] ?? '').replace(/"/g, '""') + '"').join(','))].join('\n');
     download(fname + '.csv', csv, 'text/csv'); toast('Excel library unavailable — exported CSV instead.');
   }
-  log(p, 'Matrix exported', kind); Store.save();
+  try { await API.call('matrix.exported', {kind}); } catch(e){}
 }
 
 /* ---------- Amendments & Q&A ---------- */
@@ -1032,7 +1034,7 @@ V.users = p => `<div class="row sb"><div><h1>Users &amp; Roles</h1><p class="sub
   <div class="card"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Owns rows</th><th></th></tr>${D().users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me().id ? ' <span class="chip">you</span>' : ''}</td><td>${esc(u.email)}</td><td>${can('manageUsers') ? `<select onchange="act('users.save',{id:'${u.id}',role:this.value})">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>` : esc(u.role)}</td><td>${p.reqs.filter(r => r.active && r.owner === u.id).length}</td><td>${can('manageUsers') ? `<button class="btn sm" onclick="editUser('${u.id}')">Edit</button><button class="btn sm danger" onclick="if(confirm('Delete user?'))act('users.delete',{id:'${u.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div>
   <div class="card"><h2>Permission matrix</h2><div class="tw"><table><tr><th>Permission</th>${ROLES.map(r => `<th>${r}</th>`).join('')}</tr>${Object.entries(PERMS).map(([k, rs]) => `<tr><td class="mono">${k}</td>${ROLES.map(r => `<td>${rs.includes(r) ? '<span class="ok-t">✓</span>' : ''}</td>`).join('')}</tr>`).join('')}</table></div>
   <p class="small muted">Writers and other non-viewers can also update status, location and evidence on matrix rows they own.</p></div>`;
-function editUser(id){ const u = id ? D().users.find(x => x.id === id) : {name: '', email: '', role: 'Writer'}; modal(id ? 'Edit user' : 'New user', `<label class="f">Name</label><input id="un" value="${esc(u.name)}"><label class="f">Email</label><input id="ue" value="${esc(u.email)}"><label class="f">Role</label><select id="ur">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`, () => { if(!$('#un').value.trim()){ toast('Name is required', 'bad'); return false; } return act('users.save', {id, name: $('#un').value.trim(), email: $('#ue').value.trim(), role: $('#ur').value}, 'User saved'); }); }
+function editUser(id){ const u = id ? D().users.find(x => x.id === id) : {name: '', email: '', role: 'Writer'}; modal(id ? 'Edit user' : 'New user', `<label class="f">Name</label><input id="un" value="${esc(u.name)}"><label class="f">Email</label><input id="ue" value="${esc(u.email)}"><label class="f">Role</label><select id="ur">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>${window.SERVER_MODE ? `<label class="f">${id ? 'New password (leave blank to keep)' : 'Password'}</label><input id="upw" type="password" autocomplete="new-password">` : ''}`, () => { if(!$('#un').value.trim()){ toast('Name is required', 'bad'); return false; } const pl = {id, name: $('#un').value.trim(), email: $('#ue').value.trim(), role: $('#ur').value}; if($('#upw') && $('#upw').value) pl.password = $('#upw').value; return act('users.save', pl, 'User saved'); }); }
 
 /* ---------- Data & migration ---------- */
 const SCHEMA = `-- SQLite schema for the PHP build (one row per object; JSON columns where noted)
@@ -1158,7 +1160,7 @@ async function loadDemo(){
   q.themes.push({id: uid('t'), title: 'Zero-disruption transition', risk: 'Operational disruption during transition-in', proof: 'Transitioned 3 programs with no Sev-1 incidents', node: ''});
   q.reviews.push({id: uid('rv'), color: 'Pink', node: byNum('1.1').id || q.outline[1].id, finding: 'Weakness', comment: 'Program management section restates the PWS; no methods, tools or decision points. Evaluators will rate this Acceptable at best.', ts: now(), by: U('Morgan Shaw')});
   log(q, 'Demo data loaded', 'Owners, drafts, staffing, themes and a Pink Team finding');
-  Store.save(); location.hash = '#/dashboard'; render(); toast('Demo loaded. Next: Documents → Upload sample Amendment 0001.', 'ok');
+  await API.call('project.touch', {}); location.hash = '#/dashboard'; render(); toast('Demo loaded. Next: Documents → Upload sample Amendment 0001.', 'ok');
 }
 async function loadSampleAmendment(){ const r = await act('docs.ingest', {name: 'DES-27-R-0042_Amendment_0001.txt', text: sampleAmendmentText(), kind: 'Amendment', mode: 'full'}); if(r){ location.hash = '#/amendments'; toast(`Amendment 0001: ${r.amendment.changes.length} changes, ${r.amendment.actions.length} proposed updates`, 'ok'); } }
 

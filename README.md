@@ -2,7 +2,10 @@
 
 Proof of concept for a federal proposal management application. It ingests a solicitation (RFP, attachments, amendments), shreds it into requirements, builds a live compliance matrix, and checks drafts for the gaps that keep proposals at "Acceptable."
 
-This is a standalone single-file HTML app (`index.html`). It is designed to be converted into a Muster-style PHP/SQLite multi-user application.
+Two builds live in this repo:
+
+- **`index.html`**: standalone single-file POC. Data stays in the browser. Live demo (once GitHub Pages is on): https://johnhinsoniii.github.io/ProposalWorkbench/
+- **`php/index.php`**: Muster-style PHP/SQLite multi-user build with sign-in, roles, server-side permission checks, file uploads, an activity log and an email queue. See [`php/README.md`](php/README.md).
 
 ## Quick start
 
@@ -26,18 +29,24 @@ Data is stored in the browser (localStorage). Use **Data & Migration → Export*
 | Win themes, reviews, schedule | Themes tied to sections and proof; Pink/Red/Gold findings scored like evaluators; schedule back-planned from the due date |
 | Users & roles | Admin, Proposal Manager, Volume Lead, Writer, Pricer, Reviewer, Viewer with a permission matrix |
 
-## Conversion to PHP/SQLite
+## Repo layout
 
-- Every read and write goes through `API.call(action, payload)`. In the PHP build, replace its body with `fetch('api.php?action=' + action, …)` and port each `Handlers[action]` to a PHP `switch` case.
-- The SQLite schema, endpoint list and checklist are on the **Data & Migration** page and in [`docs/MIGRATION.md`](docs/MIGRATION.md).
-- Target deployment: single `index.php` with `data/` and `logs/` folders.
+| Path | What it is |
+| --- | --- |
+| `index.html` | Standalone app and single source for the UI and browser logic |
+| `php/index.php` | Generated PHP build: deploy this one file; it creates `data/` and `logs/` |
+| `tools/server.php` | PHP server source (auth, roles, storage, uploads, mail) |
+| `tools/build_php.py` | Rebuilds `php/index.php` from `index.html` + `tools/server.php` |
+| `docs/MIGRATION.md` | Target normalized SQLite schema and action list (Phase 2) |
+
+After changing `index.html` or `tools/server.php`, run `python3 tools/build_php.py` and commit both.
 
 ## Known limits (POC)
 
 - Extraction and linking use pattern matching and keyword similarity, not an LLM. Review the suggested links.
 - Scanned PDFs need OCR first.
 - PDF, DOCX and XLSX support load libraries from cdnjs; without internet, export falls back to CSV.
-- Email notifications are queued, not sent.
+- In the HTML build, email notifications are queued, not sent. The PHP build can send them with `mail()`.
 
 ## Sources that shaped the feature set
 
