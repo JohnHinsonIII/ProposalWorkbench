@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposal Workbench — POC</title>
+<!--
+  Proposal Workbench — standalone proof of concept
+  ------------------------------------------------
+  Conversion notes (Muster-style PHP/SQLite):
+  * Every read/write goes through API.call(action, payload). In the PHP build,
+    replace API.call's body with:  fetch('api.php?action='+action,{method:'POST',body:JSON.stringify(payload)})
+    and move each Handlers[action] into a PHP switch case operating on SQLite.
+  * Each collection on a project (docs, baseline, reqs, outline, drafts, themes, lcats,
+    staffing, reviews, amendments, qa, log, mail) maps 1:1 to a table — see the
+    "Data & Migration" page for the schema and endpoint list.
+  * Demo mode: user picker, no passwords, no lockout. Role permissions live in PERMS.
+  * Email notifications are queued in project.mail; the PHP build sends them with mail()/SMTP.
+-->
+<style>
+:root{--navy:#0b2545;--navy2:#13315c;--accent:#1f6feb;--accent2:#e8f0fe;--bg:#f4f6fa;--card:#fff;--line:#dde3ec;--text:#1b2433;--muted:#5b6b82;--ok:#1a7f37;--okbg:#e6f4ea;--warn:#9a5b00;--warnbg:#fff4e0;--bad:#c62828;--badbg:#fdecea;--chip:#eef2f8}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg)}
+a{color:var(--accent)}
+.app{display:grid;grid-template-columns:230px 1fr;grid-template-rows:56px 1fr;height:100vh}
+header{grid-column:1/3;background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:0 16px}
+header .brand{font-weight:700;font-size:16px;letter-spacing:.2px;white-space:nowrap}
+header .brand small{font-weight:400;opacity:.7;margin-left:6px}
+header select{background:var(--navy2);color:#fff;border:1px solid #2c4a7a;border-radius:6px;padding:5px 8px;max-width:260px}
+header .sp{flex:1}
+header .who{font-size:13px;opacity:.9;white-space:nowrap}
+header .badge{background:#2c4a7a;border-radius:10px;padding:2px 8px;font-size:11px;margin-left:6px}
+nav{background:#fff;border-right:1px solid var(--line);overflow:auto;padding:10px 0}
+nav a{display:flex;justify-content:space-between;padding:8px 18px;color:var(--text);text-decoration:none;font-size:13.5px;border-left:3px solid transparent}
+nav a:hover{background:var(--bg)}
+nav a.on{background:var(--accent2);border-left-color:var(--accent);font-weight:600}
+nav .grp{font-size:11px;text-transform:uppercase;color:var(--muted);padding:12px 18px 4px;letter-spacing:.6px}
+nav .cnt{background:var(--chip);border-radius:9px;padding:0 7px;font-size:11px;color:var(--muted)}
+nav .cnt.bad{background:var(--badbg);color:var(--bad)}
+main{overflow:auto;padding:20px 24px 60px}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 10px}
+h3{font-size:14px;margin:0 0 8px}
+.sub{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile .v{font-size:24px;font-weight:700}
+.tile .l{font-size:12px;color:var(--muted)}
+.tile.bad .v{color:var(--bad)}.tile.ok .v{color:var(--ok)}.tile.warn .v{color:var(--warn)}
+.btn{text-decoration:none;display:inline-block;background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer;color:var(--text)}
+.btn:hover{border-color:#b9c4d4}
+.btn.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.sb{justify-content:space-between}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:#fff;color:var(--text)}
+textarea{width:100%;min-height:120px;resize:vertical}
+label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 3px}
+label.f+input,label.f+select,label.f+textarea{width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+td b{white-space:nowrap}
+th{background:#f8fafc;font-weight:600;font-size:12px;color:var(--muted);position:sticky;top:0;z-index:1}
+td input,td select{width:100%;padding:3px 5px;font-size:12.5px}
+.tw{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:8px}
+.chip{display:inline-block;background:var(--chip);border-radius:10px;padding:1px 8px;font-size:11.5px;margin:1px 2px 1px 0;white-space:nowrap}
+.chip.L{background:#e8f0fe;color:#174ea6}.chip.M{background:#fce8f3;color:#9c1460}.chip.C,.chip.PWS{background:#e6f4ea;color:#137333}.chip.K,.chip.I{background:#fff4e0;color:#9a5b00}.chip.B{background:#f3e8fd;color:#6b21a8}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.bad{background:var(--badbg);color:var(--bad)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.req-hl{background:#fff1a8;border-radius:3px;padding:0 2px}
+.para{padding:8px 10px;border-left:3px solid var(--line);margin:6px 0;background:#fff}
+.para.has{border-left-color:var(--accent)}
+.para .ref{font-weight:600;font-size:12px;color:var(--muted);margin-right:6px}
+ins{background:#d8f5dd;text-decoration:none}del{background:#fbd5d5}
+.flag{display:flex;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin:6px 0;background:#fff}
+.flag .code{font-weight:700;font-size:12px;min-width:36px}
+.flag.high{border-left:4px solid var(--bad)}.flag.med{border-left:4px solid #e0a100}.flag.low{border-left:4px solid #8aa4c8}
+.ok-t{color:var(--ok)}.bad-t{color:var(--bad)}.warn-t{color:var(--warn)}
+.bar{height:8px;background:var(--chip);border-radius:5px;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.drop{border:2px dashed #b9c4d4;border-radius:10px;padding:22px;text-align:center;background:#fafcff}
+.drop.over{border-color:var(--accent);background:var(--accent2)}
+.tree .n{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+.tree .n.l0{background:#f8fafc;font-weight:600}
+.tree .n.l1{padding-left:26px}.tree .n.l2{padding-left:48px}
+.split{display:grid;grid-template-columns:280px 1fr;gap:16px}
+.list a{display:block;padding:7px 10px;border-radius:6px;text-decoration:none;color:var(--text);font-size:13px}
+.list a.on{background:var(--accent2);font-weight:600}
+.list a:hover{background:var(--bg)}
+.ms{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.ms .d{width:110px;font-weight:600}
+.ms.past{opacity:.5}
+#modal{position:fixed;inset:0;background:rgba(10,20,40,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#modal.open{display:flex}
+.mbox{background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:90vh;display:flex;flex-direction:column}
+.mbox h3{padding:16px 18px 0;margin:0}
+.mbody{padding:10px 18px;overflow:auto}
+.mfoot{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:var(--navy);color:#fff;padding:10px 14px;border-radius:8px;max-width:360px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.toast.bad{background:var(--bad)}.toast.ok{background:var(--ok)}
+.login{max-width:520px;margin:8vh auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px}
+.login .u{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin:8px 0;cursor:pointer}
+.login .u:hover{border-color:var(--accent);background:var(--accent2)}
+pre.code{background:#0f1b2d;color:#d6e2f5;padding:12px;border-radius:8px;overflow:auto;font-size:12px;max-height:420px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #c9d6ea;border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:middle}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:820px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
+  header{grid-column:1;flex-wrap:wrap;padding:8px 12px;gap:8px}
+  nav{display:flex;overflow-x:auto;padding:0;border-right:0;border-bottom:1px solid var(--line)}
+  nav .grp{display:none}
+  nav a{white-space:nowrap;border-left:0;border-bottom:3px solid transparent;padding:10px 12px}
+  nav a.on{border-bottom-color:var(--accent)}
+  main{padding:14px}
+  .split{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="modal"></div>
+<div id="toasts"></div>
+
+<script>
+/* =========================================================================
+   0. Utilities
+   ========================================================================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const uid = (p='id') => p + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+const now = () => new Date().toISOString();
+const fmtDT = iso => iso ? new Date(iso).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '';
+const fmtD = d => d ? new Date(d).toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}) : '';
+const money = n => '$' + Math.round(n).toLocaleString();
+const short = (t, n=90) => { t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const norm = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+const STOP = new Set('the a an and or of to in for on with by be is are will shall must offeror offerors government contractor contractors proposal proposals as at that this which from all any each its their it such not may have has should within under include including provide describe address than more most also other into per been being were was use used using can could would section'.split(' '));
+const toks = t => [...new Set(String(t).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, '')))];
+function jacc(a, b){ if(!a.length || !b.length) return 0; const B = new Set(b); let i = 0; a.forEach(x => { if(B.has(x)) i++; }); return i / (a.length + b.length - i); }
+const sentences = t => String(t || '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+(?=[A-Z("“])/).filter(Boolean);
+function download(name, content, type='text/plain'){ const b = new Blob([content], {type}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const loaded = {};
+function loadScript(src){ if(loaded[src]) return loaded[src]; return loaded[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { delete loaded[src]; rej(new Error('Could not load ' + src)); }; document.head.appendChild(s); }); }
+const CDN = {
+  pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  pdfWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  mammoth: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
+  xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+};
+
+/* =========================================================================
+   1. Roles & permissions  (PHP: same map in config.php)
+   ========================================================================= */
+const ROLES = ['Admin','Proposal Manager','Volume Lead','Writer','Pricer','Reviewer','Viewer'];
+const PERMS = {
+  manageUsers: ['Admin'],
+  manageProjects: ['Admin','Proposal Manager'],
+  ingest: ['Admin','Proposal Manager'],
+  applyAmend: ['Admin','Proposal Manager'],
+  editMatrix: ['Admin','Proposal Manager','Volume Lead'],
+  editOutline: ['Admin','Proposal Manager','Volume Lead'],
+  write: ['Admin','Proposal Manager','Volume Lead','Writer'],
+  price: ['Admin','Proposal Manager','Pricer'],
+  review: ['Admin','Proposal Manager','Volume Lead','Reviewer'],
+  themes: ['Admin','Proposal Manager','Volume Lead'],
+  qa: ['Admin','Proposal Manager','Volume Lead']
+};
+const STATUSES = ['Not started','Drafted','Addressed','Verified','Needs rework','Retired'];
+const REQ_TYPES = ['Instruction','Evaluation','Scope','Deliverable','Format','Cert/Rep','Clause','Pricing/CLIN','Other'];
+const FINDINGS = ['Significant Strength','Strength','Weakness','Significant Weakness','Deficiency','Risk'];
+
+/* =========================================================================
+   2. Store (localStorage now → SQLite later)
+   ========================================================================= */
+const KEY = 'proposal_workbench_poc_v1';
+const Store = {
+  data: null, mem: false,
+  load(){
+    try { const s = localStorage.getItem(KEY); this.data = s ? JSON.parse(s) : null; } catch(e) { this.data = null; this.mem = true; }
+    if(!this.data) this.data = seed();
+  },
+  save(){
+    try { localStorage.setItem(KEY, JSON.stringify(this.data)); }
+    catch(e){ if(!this.mem){ this.mem = true; toast('Browser storage is full or blocked — changes are kept in memory only. Use Data & Migration → Export to save a backup.', 'bad'); } }
+  }
+};
+function blankProject(name){
+  return {
+    id: uid('p'), name: name || 'New Proposal', created: now(), reqSeq: 0,
+    docs: [], baseline: [], facts: {}, reqs: [], outline: [], drafts: {}, themes: [],
+    lcats: defaultLcats(), staffing: [], rates: {fringe:30, oh:20, ga:10, fee:8, esc:3, optYears:4},
+    reviews: [], amendments: [], qa: [], log: [], mail: [], settings: {wpp: 500}
+  };
+}
+function defaultLcats(){
+  return [['Program Manager','Principal',95],['Solution Architect','Senior',88],['Senior Systems Engineer','Senior',78],['Systems Engineer','Mid',62],['Business Analyst','Mid',58],['QA/Test Analyst','Mid',55],['Junior Developer','Junior',45],['508 Accessibility Specialist','Senior',70]]
+    .map(([name, level, rate]) => ({id: uid('l'), name, level, rate}));
+}
+function seed(){
+  const users = [
+    ['Demo Admin','admin@example.com','Admin'],
+    ['Pat Rivera','pat.rivera@example.com','Proposal Manager'],
+    ['Sam Lee','sam.lee@example.com','Volume Lead'],
+    ['Alex Kim','alex.kim@example.com','Writer'],
+    ['Jordan Diaz','jordan.diaz@example.com','Pricer'],
+    ['Morgan Shaw','morgan.shaw@example.com','Reviewer']
+  ].map(([name, email, role]) => ({id: uid('u'), name, email, role}));
+  const p = blankProject('New Proposal');
+  return {version: 1, users, currentUserId: null, currentProjectId: p.id, projects: [p]};
+}
+const D = () => Store.data;
+const P = () => D().projects.find(p => p.id === D().currentProjectId) || D().projects[0];
+const me = () => D().users.find(u => u.id === D().currentUserId);
+const can = k => !!me() && (PERMS[k] || []).includes(me().role);
+const userName = id => (D().users.find(u => u.id === id) || {}).name || '';
+const reqLabel = (p, id) => { const r = p.reqs.find(x => x.id === id); return r ? 'R-' + String(r.num).padStart(3, '0') : ''; };
+const paraText = (p, ref) => (p.baseline.find(x => x.ref === ref) || {}).text || '';
+function canEditRow(r){ return can('editMatrix') || (me() && me().role !== 'Viewer' && r.owner === me().id); }
+
+/* =========================================================================
+   3. Solicitation parsing, shredding, facts, linking
+   ========================================================================= */
+const SECTION_HDR = /^\s*(?:SECTION|PART)\s+([A-M])\b\s*[-–—:.]?\s*(.*)$/i;
+const PWS_HDR = /^\s*(?:ATTACHMENT|EXHIBIT)\s+[\w-]+.*\b(PERFORMANCE WORK STATEMENT|STATEMENT OF WORK|PWS|SOW)\b/i;
+const REF_RE = /^\s*((?:[A-M]\.)\d+(?:\.\d+)*|\d+(?:\.\d+)+|\d+\.)\s+([A-Z("“].*)$/;
+const REQ_RE = /\b(shall|must|will|is required to|are required to)\b/i;
+const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December';
+const DATE_SRC = `((?:${MONTHS})\\s+\\d{1,2},\\s+\\d{4}|\\d{1,2}/\\d{1,2}/\\d{4})`;
+
+function parseDoc(text){
+  const lines = String(text).replace(/\r/g, '').split('\n');
+  let sec = 'GEN', seq = 0, cur = null;
+  const paras = [], seen = {};
+  const uniq = r => { if(seen[r]){ seen[r]++; return r + '#' + seen[r]; } seen[r] = 1; return r; };
+  const push = () => {
+    if(cur && cur.text.trim()){
+      cur.text = cur.text.replace(/\s+/g, ' ').trim();
+      const words = cur.text.split(' ').length;
+      cur.heading = cur.text.length < 70 && !REQ_RE.test(cur.text) && (!/[.]$/.test(cur.text) || words <= 6);
+      cur.ref = uniq(cur.ref);
+      paras.push(cur);
+    }
+    cur = null;
+  };
+  for(const raw of lines){
+    const line = raw.trim();
+    if(!line){ push(); continue; }
+    let m;
+    if((m = line.match(SECTION_HDR))){ push(); sec = m[1].toUpperCase(); paras.push({id: uid('g'), ref: uniq('SEC-' + sec), section: sec, text: line, heading: true}); continue; }
+    if(PWS_HDR.test(line)){ push(); sec = 'PWS'; paras.push({id: uid('g'), ref: uniq('SEC-PWS'), section: 'PWS', text: line, heading: true}); continue; }
+    if((m = line.match(REF_RE))){
+      push();
+      let r = m[1].replace(/\.$/, '');
+      if(/^[A-M]\./.test(r)) sec = r[0];
+      else r = sec + '.' + r;
+      cur = {id: uid('g'), ref: r, section: sec, text: m[2]};
+      continue;
+    }
+    if(!cur) cur = {id: uid('g'), ref: sec + '.p' + (++seq), section: sec, text: ''};
+    cur.text += ' ' + line;
+  }
+  push();
+  return paras;
+}
+function classify(sec, s){
+  if(sec === 'L' && /\b(font|point|margin|page limit|pages?\b|single[- ]spaced|file format|naming|header)\b/i.test(s) && /\b(exceed|limit|point|margin|spaced|header|format|count)\b/i.test(s)) return 'Format';
+  if((sec === 'C' || sec === 'PWS') && /\b(deliver|submit)\b/i.test(s) && /\b(report|plan|schedule|deliverable)\b/i.test(s)) return 'Deliverable';
+  return ({L:'Instruction', M:'Evaluation', C:'Scope', PWS:'Scope', K:'Cert/Rep', I:'Clause', B:'Pricing/CLIN'})[sec] || 'Other';
+}
+const isDisq = (type, s) => type === 'Format' || type === 'Cert/Rep' || /\b(unacceptable|ineligible|eliminat|disqualif|will not be (?:evaluated|considered)|late proposals?)\b/i.test(s);
+function extractReqs(paras, ver){
+  const out = [];
+  paras.forEach(p => {
+    if(p.heading) return;
+    sentences(p.text).forEach(s => {
+      s = s.trim();
+      if(s.length < 15 || !REQ_RE.test(s)) return;
+      const type = classify(p.section, s);
+      out.push({id: uid('r'), num: 0, paraRef: p.ref, section: p.section, type, text: s, disq: isDisq(type, s),
+        lRef: '', mRef: '', pwsRef: '', owner: '', status: 'Not started', location: '', evidence: '', notes: '', ver, history: [], active: true});
+    });
+  });
+  return out;
+}
+function extractFacts(text){
+  const f = {}; const t = String(text).replace(/\s+/g, ' ');
+  let m;
+  m = t.match(new RegExp(`(?:proposals?|offers?|quotations?|quotes?)[^.]{0,120}?(?:due|received|submitted)[^.]{0,80}?` + DATE_SRC + `([^.]{0,40})`, 'i'));
+  if(m){ f.dueDate = m[1]; const tm = (m[2] || '').match(/\d{1,2}:\d{2}\s*[ap]\.?m\.?\s*(?:[A-Z]{1,3}T|ET)?/i); if(tm) f.dueTime = tm[0].trim(); }
+  m = t.match(new RegExp(`questions[^.]{0,120}?` + DATE_SRC, 'i')); if(m) f.qaDue = m[1];
+  m = t.match(/Solicitation (?:No\.?|Number)[:\s]*([A-Z0-9][A-Z0-9-]{5,})/i); if(m) f.solNo = m[1];
+  m = t.match(/NAICS[^0-9]{0,25}(\d{6})/i); if(m) f.naics = m[1];
+  m = t.match(/(total small business set-aside|small business set-aside|8\(a\)[^.]{0,20}set-aside|service-disabled veteran-owned[^.]{0,30}set-aside|SDVOSB set-aside|HUBZone set-aside|WOSB set-aside|full and open competition)/i); if(m) f.setAside = m[1];
+  const ct = [...new Set((t.match(/firm[- ]fixed[- ]price|time[- ]and[- ]materials|labor[- ]hour|cost[- ]plus[- ]fixed[- ]fee|cost[- ]reimbursement/gi) || []).map(s => s.toLowerCase().replace(/ /g, '-')))];
+  if(ct.length) f.contractType = ct.join(' / ');
+  m = t.match(/period of performance[^.]{0,220}\./i); if(m) f.pop = m[0];
+  m = t.match(/\b(one|two|three|four|five|six|\d+)\s+(?:\d+-month\s+)?option (?:periods?|years?)/i);
+  if(m){ const w = {one:1,two:2,three:3,four:4,five:5,six:6}; f.optYears = w[m[1].toLowerCase()] || +m[1]; }
+  f.pageLimits = [];
+  const re = /(Volume\s+(?:[IVX]+|\d+))\b[^.]{0,120}?(?:not exceed|limited to|maximum of|no more than)\s+(\d+)\s+pages/gi;
+  while((m = re.exec(t))){ const v = m[1].replace(/\s+/g, ' '); if(!f.pageLimits.find(p => p.volume.toLowerCase() === v.toLowerCase())) f.pageLimits.push({volume: v, pages: +m[2]}); }
+  f.volumes = [];
+  const vr = /Volume\s+([IVX]+|\d+)\s*[–—:-]\s*([A-Z][A-Za-z &\/]{2,40}?)(?=\s*(?:[,.;(]|and\b|Instructions\b|$))/g;
+  while((m = vr.exec(t))){ if(!f.volumes.find(v => v.num === m[1])) f.volumes.push({num: m[1], name: m[2].trim()}); }
+  m = t.match(/(\d{1,2})[- ]point\s*((?:[A-Z][a-z]+)(?:\s[A-Z][a-z]+){0,2})?/); if(m) f.font = m[1] + ' pt' + (m[2] ? ' ' + m[2] : '');
+  m = t.match(/(\d(?:\.\d+)?)[- ]inch margins|margins of (\d(?:\.\d+)?)[- ]inch/i); if(m) f.margins = (m[1] || m[2]) + '"';
+  m = t.match(/submitted (?:electronically )?(?:via|through|to)\s+([^.]{3,80})/i); if(m) f.submission = m[1];
+  return f;
+}
+function autoLink(reqs){
+  const act = reqs.filter(r => r.active);
+  const p = P();
+  const pt = ref => { const x = p.baseline.find(b => b.ref === ref); return x ? titleOf(x.text) : ''; };
+  const parentRef = ref => ref.split('.').slice(0, 2).join('.');
+  const T = new Map(act.map(r => [r.id, toks(r.text + ' ' + (r.section === 'M' ? pt(r.paraRef) : ''))]));
+  const CTX = /technical|management|past performance|price|cost/gi;
+  const ctx = new Map(act.map(r => [r.id, new Set(((pt(parentRef(r.paraRef)) + ' ' + pt(r.paraRef)).match(CTX) || []).map(x => x.toLowerCase()))]));
+  const bonus = (a, b) => [...ctx.get(a)].some(x => ctx.get(b).has(x)) ? 0.12 : 0;
+  const pool = s => act.filter(r => s.includes(r.section));
+  const L = pool(['L']), M = pool(['M']), W = pool(['C','PWS']);
+  const best = (r, list) => { let b = '', bs = 0.07; list.forEach(x => { const s = jacc(T.get(r.id), T.get(x.id)) + bonus(r.id, x.id); if(s > bs){ bs = s; b = x.id; } }); return b; };
+  L.forEach(r => { if(!r.mRef) r.mRef = best(r, M); });
+  M.forEach(r => { if(!r.lRef) r.lRef = best(r, L); if(!r.pwsRef) r.pwsRef = best(r, W); });
+  W.forEach(r => { if(!r.mRef) r.mRef = best(r, M); });
+}
+function numberReqs(p, list){ list.forEach(r => { if(!r.num) r.num = ++p.reqSeq; }); }
+
+/* ---------- Outline generation ---------- */
+const titleOf = t => { const m = String(t).match(/^(.{3,80}?)[.:](\s|$)/); if(m) return m[1]; return String(t).split(' ').slice(0, 8).join(' ') + '…'; };
+const taskKey = ref => ref.split('.').slice(0, 3).join('.');
+function genOutline(p){
+  const f = p.facts;
+  const vols = (f.volumes && f.volumes.length) ? f.volumes : [{num:'I',name:'Technical'},{num:'II',name:'Management'},{num:'III',name:'Past Performance'},{num:'IV',name:'Price'}];
+  const limit = v => { const pl = (f.pageLimits || []).find(x => x.volume.replace(/volume\s+/i, '').toUpperCase() === String(v.num).toUpperCase()); return pl ? pl.pages : null; };
+  const reqParas = new Set(p.reqs.filter(r => r.active).map(r => r.paraRef));
+  const mParas = p.baseline.filter(x => x.section === 'M' && !x.heading && reqParas.has(x.ref) && !/basis for award|best value|tradeoff|relative importance/i.test(x.text));
+  const parentText = ref => { const pr = ref.split('.').slice(0, -1).join('.'); const pp = p.baseline.find(x => x.ref === pr); return pp ? pp.text : ''; };
+  const pickVol = para => {
+    const title = titleOf(para.text).toLowerCase(), ptitle = titleOf(parentText(para.ref) || ' ').toLowerCase(), body = para.text.toLowerCase();
+    const isSub = para.ref.split('.').length >= 3;
+    let best = 0, bs = 0;
+    vols.forEach((v, i) => { let s = 0; v.name.toLowerCase().split(/\W+/).filter(w => w.length > 3).forEach(w => { if(title.includes(w)) s += 2; if(isSub && ptitle.includes(w)) s += 4; if(body.includes(w)) s += 1; }); if(s > bs){ bs = s; best = i; } });
+    return best;
+  };
+  const nodes = [];
+  vols.forEach((v, vi) => {
+    const top = {id: uid('o'), num: `${vi+1}.0`, title: `Volume ${v.num} – ${v.name}`, level: 0, volume: v.num, parent: '', pages: limit(v), owner: '', mParaRef: '', isTask: false};
+    nodes.push(top);
+    const kids = mParas.filter(m => pickVol(m) === vi);
+    const share = top.pages && kids.length ? Math.round(top.pages / kids.length * 2) / 2 : null;
+    kids.forEach((m, k) => nodes.push({id: uid('o'), num: `${vi+1}.${k+1}`, title: titleOf(m.text), level: 1, volume: v.num, parent: top.id, pages: share, owner: '', mParaRef: m.ref, isTask: false}));
+  });
+  // PWS tasks under the technical approach section
+  let keys = [...new Set(p.reqs.filter(r => r.active && (r.section === 'C' || r.section === 'PWS')).map(r => taskKey(r.paraRef)))];
+  if(keys.some(k => k.split('.').length >= 3)) keys = keys.filter(k => k.split('.').length >= 3);
+  const techVi = Math.max(0, vols.findIndex(v => /tech/i.test(v.name)));
+  const techKids = nodes.filter(n => n.level === 1 && n.volume === vols[techVi].num);
+  const host = techKids.find(n => /approach/i.test(n.title)) || techKids[0] || nodes.find(n => n.volume === vols[techVi].num);
+  if(host && keys.length){
+    const share = host.pages ? Math.round(host.pages / keys.length * 2) / 2 : null;
+    keys.forEach((k, j) => {
+      const para = p.baseline.find(x => x.ref === k) || p.baseline.find(x => x.ref.startsWith(k));
+      nodes.splice(nodes.indexOf(host) + 1 + j, 0, {id: uid('o'), num: `${host.num}.${j+1}`, title: `${k.replace(/^PWS\./, 'PWS ')} ${para ? titleOf(para.text) : ''}`.trim(), level: 2, volume: host.volume, parent: host.id, pages: share, owner: '', mParaRef: '', isTask: true, taskRef: k});
+    });
+  }
+  p.outline = nodes;
+  suggestLocations(p, true);
+}
+function suggestLocations(p, overwriteEmptyOnly){
+  const byM = Object.fromEntries(p.outline.filter(n => n.mParaRef).map(n => [n.mParaRef, n.num]));
+  const byTask = Object.fromEntries(p.outline.filter(n => n.isTask).map(n => [n.taskRef, n.num]));
+  const host = (p.outline.find(n => n.isTask) || {}).parent;
+  const hostNum = (p.outline.find(n => n.id === host) || {}).num;
+  const volNode = txt => { const m = txt.match(/Volume\s+([IVX]+|\d+)/i); if(!m) return ''; const n = p.outline.find(o => o.level === 0 && String(o.volume).toUpperCase() === m[1].toUpperCase()); return n ? n.num : ''; };
+  const priceVol = (p.outline.find(o => o.level === 0 && /price|cost/i.test(o.title)) || {}).num || '';
+  const pass = r => {
+    if(!r.active || (overwriteEmptyOnly && r.location)) return;
+    let loc = '';
+    if(r.section === 'M') loc = byM[r.paraRef] || '';
+    else if(r.section === 'C' || r.section === 'PWS') loc = byTask[taskKey(r.paraRef)] || hostNum || '';
+    else if(r.type === 'Format') loc = 'All volumes';
+    else if(r.section === 'B') loc = priceVol;
+    else if(r.section === 'K') loc = volNode(r.text) || 'Reps & Certs';
+    if(!loc && r.section === 'L') loc = volNode(r.text) || (r.mRef ? byM[(p.reqs.find(x => x.id === r.mRef) || {}).paraRef] || '' : '') || 'All volumes';
+    if(!loc && r.section === 'M' && /basis for award|best value|tradeoff|relative importance/i.test(paraText(p, r.paraRef))) loc = 'Basis of award — no response';
+    r.location = loc;
+  };
+  p.reqs.forEach(pass);
+}
+
+/* ---------- Gap detectors (GovEagle list) ---------- */
+const VAGUE = /\b(proven|best[- ]in[- ]class|world[- ]class|robust|seamless|cutting[- ]edge|industry[- ]leading|state[- ]of[- ]the[- ]art|unparalleled|extensive experience|highly qualified|comprehensive|innovative)\b/i;
+const GAPS = {
+  G1: 'Restates the SOW/PWS without explaining execution', G2: 'Section M item with no outline home', G3: 'Claim without a provable proof point',
+  G4: 'Staffing contradicts the approach', G5: 'Page budget / Section L limit breached', G6: 'Cost and technical volumes misaligned',
+  G7: 'Win theme not attached to an evaluated section', G8: 'Passive voice buries strengths', G10: 'Compliance status drifted from draft'
+};
+let _shCache = {key: '', set: null};
+function solShingles(p){
+  const key = p.id + ':' + p.baseline.length + ':' + (p.amendments.filter(a => a.status === 'applied').length);
+  if(_shCache.key === key) return _shCache.set;
+  const w = p.baseline.map(x => x.text).join(' ').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  const s = new Set(); for(let i = 0; i + 6 <= w.length; i++) s.add(w.slice(i, i + 6).join(' '));
+  _shCache = {key, set: s}; return s;
+}
+function orphans(p){
+  const homes = new Set(p.outline.map(n => n.mParaRef).filter(Boolean));
+  const seen = new Set();
+  return p.reqs.filter(r => {
+    if(!r.active || r.section !== 'M' || homes.has(r.paraRef) || seen.has(r.paraRef)) return false;
+    if(/basis for award|best value|tradeoff|relative importance/i.test(paraText(p, r.paraRef))) return false;
+    seen.add(r.paraRef); return true;
+  });
+}
+function tasks(p){ const t = p.outline.filter(n => n.isTask); return t.length ? t : p.outline.filter(n => n.level === 1); }
+function priceCalc(p){
+  const r = p.rates, yrs = 1 + (+r.optYears || 0);
+  const L = Object.fromEntries(p.lcats.map(l => [l.id, l]));
+  const rows = p.staffing.map(s => { const l = L[s.lcat]; if(!l) return null; const ld = loadedRate(l.rate, r); const years = []; for(let y = 0; y < yrs; y++) years.push((+s.hours || 0) * ld * Math.pow(1 + r.esc / 100, y)); return {...s, l, ld, years, tot: years.reduce((a, b) => a + b, 0)}; }).filter(Boolean);
+  const byYear = Array.from({length: yrs}, (_, y) => rows.reduce((a, x) => a + x.years[y], 0));
+  return {rows, yrs, byYear, total: rows.reduce((a, b) => a + b.tot, 0)};
+}
+const loadedRate = (rate, r) => rate * (1 + r.fringe / 100) * (1 + r.oh / 100) * (1 + r.ga / 100) * (1 + r.fee / 100);
+function realism(p){
+  const calc = priceCalc(p);
+  return tasks(p).map(n => {
+    const rs = calc.rows.filter(x => x.task === n.id);
+    const hrs = rs.reduce((a, b) => a + (+b.hours || 0), 0);
+    const sen = rs.filter(x => ['Senior','Principal'].includes(x.l.level)).reduce((a, b) => a + (+b.hours || 0), 0);
+    const share = hrs ? sen / hrs : 0;
+    const d = p.drafts[n.id] || '';
+    const claims = (d.match(/\b(senior|principal|expert|certified|architect|seasoned|highly experienced)\b/gi) || []).length;
+    let flag = '';
+    if(!hrs) flag = 'No labor is priced for this task.';
+    else if(claims >= 2 && share < 0.3) flag = `The approach claims senior expertise (${claims} mentions) but only ${Math.round(share * 100)}% of priced hours are Senior/Principal — realism risk.`;
+    return {n, hrs, share, claims, flag};
+  });
+}
+function gapCheck(p){
+  const F = []; const wpp = +p.settings.wpp || 500; const sh = solShingles(p);
+  p.outline.forEach(n => {
+    const d = (p.drafts[n.id] || '').trim(); if(!d) return;
+    const words = d.split(/\s+/).length;
+    const w = d.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+    let tot = 0, hit = 0; for(let i = 0; i + 6 <= w.length; i++){ tot++; if(sh.has(w.slice(i, i + 6).join(' '))) hit++; }
+    if(tot > 5 && hit / tot > 0.2) F.push({code:'G1', node:n.id, sev:'high', msg:`${Math.round(hit * 100 / tot)}% of this text repeats solicitation wording. For each task, state your understanding, then your methods, tools and decision points, and who performs the work.`});
+    const ss = sentences(d);
+    ss.forEach(s => { const m = s.match(VAGUE); if(m && !/\d/.test(s)) F.push({code:'G3', node:n.id, sev:'med', msg:`"${m[0]}" has no proof point — add a metric, named method or past-performance reference.`, quote: s}); });
+    const pas = ss.filter(s => /\b(is|are|was|were|be|been|being)\s+\w+(ed|en)\b/i.test(s)).length;
+    if(ss.length >= 3 && pas / ss.length > 0.4) F.push({code:'G8', node:n.id, sev:'low', msg:`${pas} of ${ss.length} sentences are passive. Use active voice ("Our team will…") so evaluators can find and cite strengths.`});
+    if(n.pages){ const est = words / wpp; if(est > n.pages) F.push({code:'G5', node:n.id, sev:'high', msg:`About ${est.toFixed(1)} pages against a ${n.pages}-page budget (${wpp} words/page).`}); }
+    p.lcats.forEach(l => { if(new RegExp('\\b' + escRe(l.name) + '\\b', 'i').test(d)){ const hrs = p.staffing.filter(s => s.lcat === l.id).reduce((a, b) => a + (+b.hours || 0), 0); if(!hrs) F.push({code:'G4', node:n.id, sev:'high', msg:`"${l.name}" is named in the approach but has no hours in the staffing/price grid.`}); } });
+  });
+  // Volume-level page check
+  p.outline.filter(n => n.level === 0 && n.pages).forEach(v => {
+    const ids = new Set(); const add = id => { ids.add(id); p.outline.filter(c => c.parent === id).forEach(c => add(c.id)); }; add(v.id);
+    const words = [...ids].reduce((a, id) => a + ((p.drafts[id] || '').trim() ? p.drafts[id].trim().split(/\s+/).length : 0), 0);
+    if(words / wpp > v.pages) F.push({code:'G5', node:v.id, sev:'high', msg:`${v.title} drafts total about ${(words / wpp).toFixed(1)} pages — Section L limit is ${v.pages}.`});
+  });
+  orphans(p).forEach(r => F.push({code:'G2', node:'', sev:'high', msg:`Section M ${r.paraRef} has no response location in the outline: "${short(r.text, 110)}"`}));
+  realism(p).forEach(x => { if(x.flag && x.hrs) F.push({code:'G6', node:x.n.id, sev:'med', msg:x.flag}); });
+  p.themes.forEach(t => {
+    const node = p.outline.find(n => n.id === t.node);
+    if(!node) F.push({code:'G7', node:'', sev:'med', msg:`Win theme "${t.title}" is not placed in an evaluated section.`});
+    else { const dt = toks(p.drafts[node.id] || ''); const k = toks(t.title).filter(x => x.length > 3); if(k.length && !k.some(x => dt.includes(x))) F.push({code:'G7', node:node.id, sev:'med', msg:`Win theme "${t.title}" is assigned to ${node.num} but doesn't appear in that section's draft.`}); }
+  });
+  p.reqs.filter(r => r.active && ['Addressed','Verified'].includes(r.status)).forEach(r => { const node = p.outline.find(n => n.num === r.location); if(node && !(p.drafts[node.id] || '').trim()) F.push({code:'G10', node:node.id, sev:'med', msg:`${reqLabel(p, r.id)} is marked ${r.status} at ${r.location}, but that section has no draft text.`}); });
+  return F;
+}
+function ambiguities(p){
+  const out = []; const vague = /\b(as appropriate|if applicable|as necessary|as required|TBD|to be determined|etc\.?|and\/or|sufficient|adequate)\b/i;
+  p.reqs.filter(r => r.active && ['L','M','C','PWS'].includes(r.section) && vague.test(r.text)).forEach(r => out.push({reqId: r.id, kind: 'Vague wording', q: `Regarding ${r.paraRef}: please clarify what "${r.text.match(vague)[0]}" means for "${short(r.text, 120)}"`}));
+  p.reqs.filter(r => r.active && r.section === 'M' && !r.lRef && !/basis for award|best value|tradeoff/i.test(paraText(p, r.paraRef))).forEach(r => out.push({reqId: r.id, kind: 'M without L', q: `Section ${r.paraRef} evaluates "${short(titleOf(paraText(p, r.paraRef)), 80)}", but Section L gives no matching instruction. Please confirm where offerors should address it and whether it counts toward a page limit.`}));
+  const vols = {}; (p.facts.pageLimits || []).forEach(pl => (vols[pl.volume] = vols[pl.volume] || new Set()).add(pl.pages));
+  Object.entries(vols).forEach(([v, s]) => { if(s.size > 1) out.push({kind: 'Conflict', q: `${v} shows conflicting page limits (${[...s].join(' vs ')}). Please confirm the limit.`}); });
+  return out;
+}
+function milestones(p){
+  const due = new Date((p.facts.dueDate || '') + ' ' + ((p.facts.dueTime || '').replace(/\s*[A-Z]{1,3}T$|\s*ET$/i, '')));
+  const dd = isNaN(due) ? new Date(p.facts.dueDate || '') : due;
+  if(isNaN(dd)) return [];
+  const start = new Date(p.created); const span = Math.max(dd - start, 7 * 864e5);
+  const s0 = new Date(dd - span);
+  return [['Kickoff',0],['Matrix & outline baselined',.1],['Pink Team — structure & subfactor homes',.35],['Red Team — evaluator-style scoring',.65],['Gold Team — final approval',.85],['Production & pre-flight check',.94],['Submit',1]]
+    .map(([name, f]) => ({name, date: new Date(s0.getTime() + span * f)}));
+}
+const daysTo = d => { const x = new Date(d); return isNaN(x) ? null : Math.ceil((x - new Date()) / 864e5); };
+
+/* ---------- Amendments ---------- */
+function applyChangesToBase(base, changes){
+  let out = base.map(x => ({...x}));
+  changes.forEach(c => {
+    if(c.kind === 'changed'){ const t = out.find(x => x.ref === c.ref); if(t) t.text = c.newText; }
+    if(c.kind === 'deleted') out = out.filter(x => x.ref !== c.ref);
+    if(c.kind === 'added'){
+      const sec = c.section; let idx = -1;
+      out.forEach((x, i) => { if(x.section === sec && x.ref.localeCompare(c.ref, undefined, {numeric: true}) < 0) idx = i; });
+      out.splice(idx + 1, 0, {id: uid('g'), ref: c.ref, section: sec, text: c.newText, heading: false});
+    }
+  });
+  return out;
+}
+function wordDiff(a, b){
+  const A = String(a).split(/\s+/), B = String(b).split(/\s+/);
+  if(A.length * B.length > 250000) return `<del>${esc(a)}</del> <ins>${esc(b)}</ins>`;
+  const n = A.length, m = B.length, dp = Array.from({length: n + 1}, () => new Uint16Array(m + 1));
+  for(let i = n - 1; i >= 0; i--) for(let j = m - 1; j >= 0; j--) dp[i][j] = A[i] === B[j] ? dp[i+1][j+1] + 1 : Math.max(dp[i+1][j], dp[i][j+1]);
+  let i = 0, j = 0; const out = [];
+  while(i < n && j < m){ if(A[i] === B[j]){ out.push(esc(A[i])); i++; j++; } else if(dp[i+1][j] >= dp[i][j+1]){ out.push('<del>' + esc(A[i]) + '</del>'); i++; } else { out.push('<ins>' + esc(B[j]) + '</ins>'); j++; } }
+  while(i < n) out.push('<del>' + esc(A[i++]) + '</del>'); while(j < m) out.push('<ins>' + esc(B[j++]) + '</ins>');
+  return out.join(' ');
+}
+function buildAmendment(p, name, text, mode, ver){
+  const newParas = parseDoc(text); const base = p.baseline;
+  const bmap = new Map(base.map(x => [x.ref, x])), nmap = new Map(newParas.map(x => [x.ref, x]));
+  const changes = [];
+  newParas.forEach(n => { if(n.heading) return; const b = bmap.get(n.ref); if(!b) changes.push({kind:'added', ref:n.ref, section:n.section, newText:n.text}); else if(norm(b.text) !== norm(n.text)) changes.push({kind:'changed', ref:n.ref, section:n.section, oldText:b.text, newText:n.text}); });
+  if(mode === 'full') base.forEach(b => { if(!b.heading && !nmap.has(b.ref)) changes.push({kind:'deleted', ref:b.ref, section:b.section, oldText:b.text}); });
+  else { const re = /(?:paragraph|section)\s+([A-M]\.[\d.]*\d)\s+is\s+(?:hereby\s+)?deleted/gi; let m; while((m = re.exec(text))){ const b = bmap.get(m[1]); if(b) changes.push({kind:'deleted', ref:b.ref, section:b.section, oldText:b.text}); } }
+  const actions = [];
+  changes.forEach((c, ci) => {
+    const affected = p.reqs.filter(r => r.active && r.paraRef === c.ref);
+    if(c.kind === 'deleted'){ affected.forEach(r => actions.push({id: uid('a'), ci, kind: 'retire', reqId: r.id, text: r.text})); return; }
+    const fresh = extractReqs([{ref: c.ref, section: c.section, text: c.newText}], ver); const used = new Set();
+    affected.forEach(r => {
+      let bi = -1, bs = 0; fresh.forEach((s, i) => { if(used.has(i)) return; const sc = jacc(toks(r.text), toks(s.text)); if(sc > bs){ bs = sc; bi = i; } });
+      if(bi >= 0 && bs >= 0.3){ used.add(bi); if(norm(fresh[bi].text) !== norm(r.text)) actions.push({id: uid('a'), ci, kind: 'update', reqId: r.id, oldText: r.text, newText: fresh[bi].text, newType: fresh[bi].type, newDisq: fresh[bi].disq}); }
+      else actions.push({id: uid('a'), ci, kind: 'retire', reqId: r.id, text: r.text});
+    });
+    fresh.forEach((s, i) => { if(!used.has(i)) actions.push({id: uid('a'), ci, kind: 'add', req: s, text: s.text}); });
+  });
+  const merged = mode === 'full' ? newParas : applyChangesToBase(base, changes);
+  const newFacts = extractFacts(merged.map(x => x.text).join('\n'));
+  const factChanges = [];
+  ['dueDate','dueTime','qaDue','submission','font','margins','contractType','setAside','naics','optYears'].forEach(k => { const a = p.facts[k] || '', b = newFacts[k] || ''; if(b && String(a) !== String(b)) factChanges.push({key: k, old: a, new: b}); });
+  const pl = x => (x || []).map(v => v.volume + ': ' + v.pages).join(', ');
+  if(pl(p.facts.pageLimits) !== pl(newFacts.pageLimits) && newFacts.pageLimits.length) factChanges.push({key: 'pageLimits', old: pl(p.facts.pageLimits), new: pl(newFacts.pageLimits)});
+  return {id: uid('am'), ver, name, mode, uploadedAt: now(), by: me().id, changes, actions, factChanges, merged, newFacts, status: 'pending', ack: false};
+}
+const FACT_LABELS = {solNo:'Solicitation No.', dueDate:'Proposal due', dueTime:'Due time', qaDue:'Questions due', submission:'Submission method', naics:'NAICS', setAside:'Set-aside', contractType:'Contract type', pop:'Period of performance', optYears:'Option periods', font:'Font', margins:'Margins', pageLimits:'Page limits'};
+
+/* =========================================================================
+   4. API handlers  (PHP: api.php switch($action))
+   ========================================================================= */
+function log(p, action, detail){ p.log.unshift({id: uid('lg'), ts: now(), user: me() ? me().id : '', action, detail}); if(p.log.length > 300) p.log.length = 300; }
+function mail(p, toId, subject, body){ const u = D().users.find(x => x.id === toId); if(!u) return; p.mail.unshift({id: uid('m'), ts: now(), to: u.id, toEmail: u.email, subject, body, status: 'Queued'}); }
+function need(k){ if(!can(k)) throw new Error('Your role (' + (me() ? me().role : 'none') + ') cannot do this.'); }
+const Handlers = {
+  'auth.login': ({userId}) => { D().currentUserId = userId; return me(); },
+  'auth.logout': () => { D().currentUserId = null; },
+  'users.save': u => { need('manageUsers'); if(u.id){ Object.assign(D().users.find(x => x.id === u.id), u); } else D().users.push({...u, id: uid('u')}); },
+  'users.delete': ({id}) => { need('manageUsers'); if(id === me().id) throw new Error("You can't delete yourself."); D().users = D().users.filter(u => u.id !== id); },
+  'projects.create': ({name}) => { need('manageProjects'); const p = blankProject(name); D().projects.push(p); D().currentProjectId = p.id; return p; },
+  'projects.select': ({id}) => { D().currentProjectId = id; },
+  'projects.rename': ({name}) => { need('manageProjects'); P().name = name; },
+  'projects.delete': ({id}) => { need('manageProjects'); if(D().projects.length < 2) throw new Error('Keep at least one proposal.'); D().projects = D().projects.filter(p => p.id !== id); D().currentProjectId = D().projects[0].id; },
+  'docs.ingest': ({name, text, kind, mode}) => {
+    need('ingest'); const p = P();
+    const hasBase = p.docs.some(d => d.kind === 'Base RFP');
+    if(kind === 'Amendment'){
+      if(!hasBase) throw new Error('Upload the base RFP before an amendment.');
+      const ver = 'A' + String(p.amendments.length + 1).padStart(4, '0');
+      const am = buildAmendment(p, name, text, mode, ver);
+      p.amendments.push(am);
+      p.docs.push({id: uid('d'), name, kind, ver, uploadedAt: now(), by: me().id, chars: text.length, text});
+      log(p, 'Amendment uploaded', `${ver} (${name}): ${am.changes.length} changes, ${am.actions.length} proposed matrix updates`);
+      return {amendment: am};
+    }
+    if(kind === 'Q&A' ){ p.docs.push({id: uid('d'), name, kind, ver: '—', uploadedAt: now(), by: me().id, chars: text.length, text}); log(p, 'Q&A document stored', name); return {}; }
+    const paras = parseDoc(text);
+    const ver = kind === 'Base RFP' ? 'Base' : 'Base+';
+    if(kind === 'Base RFP' && hasBase) throw new Error('A base RFP is already loaded. Upload changes as an Amendment, or start a new proposal.');
+    if(kind === 'Attachment' && !hasBase && !p.baseline.length){ /* allowed: PWS first */ }
+    p.baseline = p.baseline.concat(paras);
+    const reqs = extractReqs(paras, ver); numberReqs(p, reqs); p.reqs = p.reqs.concat(reqs);
+    p.facts = Object.assign({}, extractFacts(p.baseline.map(x => x.text).join('\n')), p.facts.manual || {}, {manual: p.facts.manual});
+    if(p.facts.optYears) p.rates.optYears = p.facts.optYears;
+    autoLink(p.reqs);
+    if(p.name === 'New Proposal' && p.facts.solNo) p.name = p.facts.solNo;
+    p.docs.push({id: uid('d'), name, kind, ver, uploadedAt: now(), by: me().id, chars: text.length, text});
+    if(p.outline.length) suggestLocations(p, true);
+    log(p, 'Document ingested', `${name}: ${paras.length} paragraphs, ${reqs.length} requirements extracted`);
+    return {paras: paras.length, reqs: reqs.length};
+  },
+  'docs.delete': ({id}) => { need('ingest'); const p = P(); p.docs = p.docs.filter(d => d.id !== id); log(p, 'Document removed', id); },
+  'reqs.update': ({id, fields}) => {
+    const p = P(); const r = p.reqs.find(x => x.id === id); if(!r) throw new Error('Not found');
+    if(!canEditRow(r)) throw new Error('You can only edit requirements assigned to you.');
+    if('owner' in fields && !can('editMatrix')) throw new Error('Only managers and volume leads assign owners.');
+    if('owner' in fields && fields.owner && fields.owner !== r.owner) mail(p, fields.owner, `[${p.name}] ${reqLabel(p, id)} assigned to you`, `${r.paraRef}: ${r.text}\nProposal location: ${r.location || 'TBD'}`);
+    if(fields.status === 'Retired') fields.active = false; else if(fields.status) fields.active = true;
+    Object.assign(r, fields); log(p, 'Requirement updated', reqLabel(p, id) + ' ' + Object.keys(fields).join(', '));
+  },
+  'reqs.add': ({paraRef, text}) => {
+    need('editMatrix'); const p = P(); const para = p.baseline.find(x => x.ref === paraRef) || {ref: paraRef, section: 'GEN'};
+    const r = extractReqs([{ref: para.ref, section: para.section, text: 'shall ' + text}], 'Manual')[0] || {};
+    Object.assign(r, {id: uid('r'), text, num: 0, paraRef: para.ref, section: para.section, type: classify(para.section, text), disq: isDisq(classify(para.section, text), text), lRef:'', mRef:'', pwsRef:'', owner:'', status:'Not started', location:'', evidence:'', notes:'Added manually', ver:'Manual', history:[], active:true});
+    numberReqs(p, [r]); p.reqs.push(r); autoLink(p.reqs); if(p.outline.length) suggestLocations(p, true); log(p, 'Requirement added', reqLabel(p, r.id));
+  },
+  'reqs.relink': () => { need('editMatrix'); const p = P(); p.reqs.forEach(r => { r.lRef = r.mRef = r.pwsRef = ''; }); autoLink(p.reqs); log(p, 'Links rebuilt', ''); },
+  'facts.update': ({facts}) => { need('ingest'); const p = P(); p.facts.manual = Object.assign({}, p.facts.manual || {}, facts); Object.assign(p.facts, facts); log(p, 'Key facts edited', Object.keys(facts).join(', ')); },
+  'outline.generate': () => { need('editOutline'); const p = P(); if(!p.baseline.length) throw new Error('Load a solicitation first.'); genOutline(p); log(p, 'Outline generated', p.outline.length + ' nodes'); },
+  'outline.update': ({id, fields}) => { need('editOutline'); const p = P(); const n = p.outline.find(x => x.id === id); if(fields.owner && fields.owner !== n.owner) mail(p, fields.owner, `[${p.name}] You own outline section ${n.num}`, `${n.title} — page budget ${n.pages || 'n/a'}`); Object.assign(n, fields); log(p, 'Outline updated', n.num); },
+  'outline.add': ({parent, title}) => { need('editOutline'); const p = P(); const par = p.outline.find(x => x.id === parent); const sib = p.outline.filter(x => x.parent === parent); const n = {id: uid('o'), num: par ? `${par.level === 0 ? par.num.replace(/\.0$/, '') : par.num}.${sib.length + 1}` : `${p.outline.filter(x => x.level === 0).length + 1}.0`, title, level: par ? par.level + 1 : 0, volume: par ? par.volume : '', parent: parent || '', pages: null, owner: '', mParaRef: '', isTask: false}; const last = sib.length ? p.outline.indexOf(sib[sib.length - 1]) : (par ? p.outline.indexOf(par) : p.outline.length - 1); p.outline.splice(last + 1, 0, n); log(p, 'Outline node added', n.num + ' ' + title); },
+  'outline.home': ({id, mParaRef}) => { need('editOutline'); const p = P(); p.outline.find(x => x.id === id).mParaRef = mParaRef; suggestLocations(p, true); log(p, 'Section M home assigned', mParaRef); },
+  'outline.delete': ({id}) => { need('editOutline'); const p = P(); const kill = new Set([id]); let grew = true; while(grew){ grew = false; p.outline.forEach(n => { if(kill.has(n.parent) && !kill.has(n.id)){ kill.add(n.id); grew = true; } }); } p.outline = p.outline.filter(n => !kill.has(n.id)); log(p, 'Outline node deleted', id); },
+  'drafts.save': ({id, text}) => { need('write'); const p = P(); p.drafts[id] = text; log(p, 'Draft saved', (p.outline.find(n => n.id === id) || {}).num || id); },
+  'amend.apply': ({id, selected}) => {
+    need('applyAmend'); const p = P(); const am = p.amendments.find(a => a.id === id); if(!am || am.status !== 'pending') throw new Error('Amendment not pending.');
+    const sel = new Set(selected); const touched = new Set();
+    am.actions.forEach(a => {
+      a.applied = sel.has(a.id); if(!a.applied) return;
+      if(a.kind === 'retire'){ const r = p.reqs.find(x => x.id === a.reqId); if(r){ r.history.push({ver: am.ver, ts: now(), change: 'Retired', old: r.text}); r.active = false; r.status = 'Retired'; if(r.owner) touched.add(r.owner); } }
+      if(a.kind === 'update'){ const r = p.reqs.find(x => x.id === a.reqId); if(r){ r.history.push({ver: am.ver, ts: now(), change: 'Text changed', old: r.text, new: a.newText}); r.text = a.newText; r.type = a.newType; r.disq = a.newDisq; r.ver = am.ver; if(['Addressed','Verified','Drafted'].includes(r.status)) r.status = 'Needs rework'; if(r.owner) touched.add(r.owner); } }
+      if(a.kind === 'add'){ const r = {...a.req, id: uid('r'), num: 0, notes: 'Added by ' + am.ver, history: [{ver: am.ver, ts: now(), change: 'Added'}]}; numberReqs(p, [r]); p.reqs.push(r); a.newReqId = r.id; }
+    });
+    p.baseline = am.merged;
+    const manual = p.facts.manual || {};
+    const keepManual = Object.fromEntries(Object.entries(manual).filter(([k]) => !am.factChanges.find(f => f.key === k)));
+    p.facts = Object.assign({}, am.newFacts, keepManual, {manual: keepManual});
+    autoLink(p.reqs); if(p.outline.length) suggestLocations(p, true);
+    am.status = 'applied'; am.appliedAt = now(); am.appliedBy = me().id;
+    touched.forEach(uidd => mail(p, uidd, `[${p.name}] ${am.ver} changed requirements you own`, `Amendment ${am.ver} (${am.name}) updated or retired requirements assigned to you. Review the Compliance Matrix rows marked "Needs rework" or "Retired".`));
+    am.factChanges.forEach(fc => D().users.filter(u => ['Admin','Proposal Manager'].includes(u.role)).forEach(u => mail(p, u.id, `[${p.name}] ${am.ver}: ${FACT_LABELS[fc.key] || fc.key} changed`, `${fc.old || '—'} → ${fc.new}`)));
+    log(p, 'Amendment applied', `${am.ver}: ${[...sel].length} of ${am.actions.length} updates accepted`);
+  },
+  'amend.discard': ({id}) => { need('applyAmend'); const p = P(); const am = p.amendments.find(a => a.id === id); am.status = 'discarded'; log(p, 'Amendment discarded', am.ver); },
+  'amend.ack': ({id, ack}) => { need('applyAmend'); const p = P(); p.amendments.find(a => a.id === id).ack = ack; log(p, 'Acknowledgment ' + (ack ? 'confirmed' : 'cleared'), id); },
+  'qa.save': q => { need('qa'); const p = P(); if(q.id) Object.assign(p.qa.find(x => x.id === q.id), q); else p.qa.push({...q, id: uid('q'), ts: now(), by: me().id}); log(p, 'Q&A log updated', short(q.question, 60)); },
+  'qa.delete': ({id}) => { need('qa'); const p = P(); p.qa = p.qa.filter(x => x.id !== id); },
+  'themes.save': t => { need('themes'); const p = P(); if(t.id) Object.assign(p.themes.find(x => x.id === t.id), t); else p.themes.push({...t, id: uid('t')}); log(p, 'Win theme saved', t.title); },
+  'themes.delete': ({id}) => { need('themes'); const p = P(); p.themes = p.themes.filter(x => x.id !== id); },
+  'pricing.rates': ({rates}) => { need('price'); Object.assign(P().rates, rates); },
+  'pricing.lcat': l => { need('price'); const p = P(); if(l.id) Object.assign(p.lcats.find(x => x.id === l.id), l); else p.lcats.push({...l, id: uid('l')}); },
+  'pricing.lcatDelete': ({id}) => { need('price'); const p = P(); p.lcats = p.lcats.filter(x => x.id !== id); p.staffing = p.staffing.filter(s => s.lcat !== id); },
+  'pricing.staff': s => { need('price'); const p = P(); if(s.id) Object.assign(p.staffing.find(x => x.id === s.id), s); else p.staffing.push({...s, id: uid('s')}); },
+  'pricing.staffDelete': ({id}) => { need('price'); const p = P(); p.staffing = p.staffing.filter(x => x.id !== id); },
+  'reviews.save': rv => { need('review'); const p = P(); const r = {...rv, id: uid('rv'), ts: now(), by: me().id}; p.reviews.unshift(r); const n = p.outline.find(x => x.id === rv.node); if(n && n.owner) mail(p, n.owner, `[${p.name}] ${rv.color} Team ${rv.finding} on ${n.num}`, rv.comment); log(p, 'Review finding added', `${rv.color}: ${rv.finding}`); },
+  'reviews.delete': ({id}) => { need('review'); const p = P(); p.reviews = p.reviews.filter(x => x.id !== id); },
+  'settings.update': s => { Object.assign(P().settings, s); },
+  'mail.markSent': ({id}) => { const m = P().mail.find(x => x.id === id); if(m) m.status = 'Sent (simulated)'; },
+  'data.import': ({json}) => { need('manageUsers'); const d = JSON.parse(json); if(d.projects && d.users){ Store.data = {...d, currentUserId: d.users.find(u => u.id === D().currentUserId) ? D().currentUserId : d.users[0].id}; } else if(d.docs && d.reqs){ d.id = uid('p'); D().projects.push(d); D().currentProjectId = d.id; } else throw new Error('Unrecognized file.'); },
+  'data.reset': () => { need('manageUsers'); const u = me().name; Store.data = seed(); Store.data.currentUserId = (Store.data.users.find(x => x.name === u) || Store.data.users[0]).id; }
+};
+const API = {
+  async call(action, payload = {}){
+    // PHP build: return (await fetch('api.php?action=' + action, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})).json();
+    const h = Handlers[action]; if(!h) throw new Error('Unknown action ' + action);
+    const r = h(payload); Store.save(); return r;
+  }
+};
+async function act(action, payload, okMsg){
+  try { const r = await API.call(action, payload); if(okMsg) toast(okMsg, 'ok'); render(); return r; }
+  catch(e){ toast(e.message, 'bad'); console.error(e); return null; }
+}
+
+/* =========================================================================
+   5. UI shell
+   ========================================================================= */
+function toast(msg, kind = ''){ const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4200); }
+function modal(title, html, onOk, okLabel = 'Save'){
+  $('#modal').innerHTML = `<div class="mbox"><h3>${esc(title)}</h3><div class="mbody">${html}</div><div class="mfoot"><button class="btn" onclick="closeModal()">${onOk ? 'Cancel' : 'Close'}</button>${onOk ? `<button class="btn pri" id="mok">${esc(okLabel)}</button>` : ''}</div></div>`;
+  $('#modal').classList.add('open');
+  if(onOk) $('#mok').onclick = async () => { if(await onOk() !== false) closeModal(); };
+}
+function closeModal(){ $('#modal').classList.remove('open'); $('#modal').innerHTML = ''; }
+const NAV = [
+  ['Workspace'], ['dashboard','Dashboard'], ['documents','Documents'], ['shred','Shred Review'], ['matrix','Compliance Matrix'], ['amendments','Amendments & Q&A'],
+  ['Write'], ['outline','Outline'], ['drafts','Drafts & Gap Check'], ['themes','Win Themes'], ['pricing','Pricing'],
+  ['Review & manage'], ['reviews','Color Reviews'], ['schedule','Schedule'], ['notifications','Notifications'], ['users','Users & Roles'], ['data','Data & Migration']
+];
+const route = () => (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
+function navCounts(p){
+  const s = stats(p);
+  return {matrix: s.total ? s.total : '', amendments: p.amendments.filter(a => a.status === 'pending').length ? {v: p.amendments.filter(a => a.status === 'pending').length, bad: 1} : '', drafts: '', notifications: p.mail.filter(m => m.status === 'Queued').length || '', outline: s.orphanM ? {v: s.orphanM, bad: 1} : ''};
+}
+function render(){
+  const root = $('#root');
+  if(!me()){ root.innerHTML = loginView(); return; }
+  const p = P(), r = route(), cnt = navCounts(p);
+  const view = V[r] || V.dashboard;
+  root.innerHTML = `<div class="app">
+    <header>
+      <div class="brand">Proposal Workbench<small>POC</small></div>
+      <select onchange="act('projects.select',{id:this.value})" title="Proposal">${D().projects.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      ${can('manageProjects') ? `<button class="btn sm" onclick="newProject()">+ Proposal</button>` : ''}
+      <div class="sp"></div>
+      <div class="who">${esc(me().name)}<span class="badge">${esc(me().role)}</span></div>
+      <button class="btn sm" onclick="act('auth.logout')">Switch user</button>
+    </header>
+    <nav>${NAV.map(n => n.length === 1 ? `<div class="grp">${n[0]}</div>` : (() => { const c = cnt[n[0]]; const cv = c && typeof c === 'object' ? `<span class="cnt bad">${c.v}</span>` : (c ? `<span class="cnt">${c}</span>` : ''); return `<a href="#/${n[0]}" class="${r === n[0] ? 'on' : ''}">${n[1]}${cv}</a>`; })()).join('')}</nav>
+    <main id="main">${view(p)}</main>
+  </div>`;
+  if(V[r + '_after']) V[r + '_after'](p);
+}
+function loginView(){
+  return `<div class="login"><h1>Proposal Workbench</h1><p class="sub">Proof of concept — demo mode (no passwords). Pick a user to sign in; each role sees different permissions.</p>
+    ${D().users.map(u => `<div class="u" onclick="act('auth.login',{userId:'${u.id}'})"><div><b>${esc(u.name)}</b><div class="small muted">${esc(u.email)}</div></div><span class="chip">${esc(u.role)}</span></div>`).join('')}
+    <p class="small muted" style="margin-top:16px">Data is stored in this browser only. Export it from Data &amp; Migration to move it into the PHP/SQLite build.</p></div>`;
+}
+function newProject(){ modal('New proposal', `<label class="f">Name</label><input id="np" placeholder="e.g. FDIC EIS — ITAS IV">`, () => act('projects.create', {name: $('#np').value.trim() || 'New Proposal'}, 'Proposal created')); }
+window.addEventListener('hashchange', render);
+
+/* =========================================================================
+   6. Views
+   ========================================================================= */
+const V = {};
+function stats(p){
+  const a = p.reqs.filter(r => r.active); const done = a.filter(r => ['Addressed','Verified'].includes(r.status)).length;
+  return {total: a.length, done, cov: a.length ? Math.round(done * 100 / a.length) : 0, unassigned: a.filter(r => !r.owner).length, noLoc: a.filter(r => !r.location).length, rework: a.filter(r => r.status === 'Needs rework').length, orphanM: p.outline.length ? orphans(p).length : 0, disq: a.filter(r => r.disq)};
+}
+const emptyState = (msg) => `<div class="card"><p>${msg}</p><div class="row"><a class="btn pri" href="#/documents">Go to Documents</a>${can('ingest') ? `<button class="btn" onclick="loadDemo()">Load full demo data</button>` : ''}</div></div>`;
+
+/* ---------- Dashboard ---------- */
+V.dashboard = p => {
+  const s = stats(p), f = p.facts, dd = daysTo(f.dueDate);
+  if(!p.baseline.length) return `<h1>${esc(p.name)}</h1><p class="sub">Start by loading a solicitation package.</p>${emptyState('No solicitation loaded yet. Upload an RFP (PDF, DOCX or TXT), or load the built-in sample to see the full workflow.')}`;
+  const gaps = gapCheck(p); const ms = milestones(p).filter(m => m.date >= new Date()).slice(0, 4);
+  const pend = p.amendments.filter(a => a.status === 'pending');
+  const factRows = Object.keys(FACT_LABELS).filter(k => f[k] && (k !== 'pageLimits' || f[k].length)).map(k => `<tr><th style="position:static;width:40%">${FACT_LABELS[k]}</th><td>${k === 'pageLimits' ? f[k].map(v => esc(v.volume + ': ' + v.pages + ' pp')).join('<br>') : esc(f[k])}</td></tr>`).join('');
+  return `<div class="row sb"><div><h1>${esc(p.name)}</h1><p class="sub">${esc(f.solNo || '')} ${f.contractType ? '· ' + esc(f.contractType) : ''}</p></div>
+    <div class="row">${can('ingest') ? `<button class="btn" onclick="editFacts()">Edit key facts</button>` : ''}<a class="btn pri" href="#/matrix">Open matrix</a></div></div>
+    ${pend.length ? `<div class="card" style="border-color:#e0a100;background:var(--warnbg)"><b>${pend.length} amendment${pend.length > 1 ? 's' : ''} waiting for review.</b> <a href="#/amendments">Review impact →</a></div>` : ''}
+    <div class="tiles">
+      <div class="tile ${dd !== null && dd < 10 ? 'bad' : ''}"><div class="v">${dd === null ? '—' : dd}</div><div class="l">days to due date</div></div>
+      <div class="tile"><div class="v">${s.total}</div><div class="l">active requirements</div></div>
+      <div class="tile ${s.cov >= 90 ? 'ok' : s.cov < 50 ? 'warn' : ''}"><div class="v">${s.cov}%</div><div class="l">addressed / verified</div><div class="bar"><i style="width:${s.cov}%"></i></div></div>
+      <div class="tile ${s.unassigned ? 'warn' : 'ok'}"><div class="v">${s.unassigned}</div><div class="l">unassigned rows</div></div>
+      <div class="tile ${s.orphanM ? 'bad' : 'ok'}"><div class="v">${p.outline.length ? s.orphanM : '—'}</div><div class="l">Section M orphans</div></div>
+      <div class="tile ${gaps.length ? 'warn' : 'ok'}"><div class="v">${gaps.length}</div><div class="l">open gap flags</div></div>
+      <div class="tile ${s.rework ? 'bad' : ''}"><div class="v">${s.rework}</div><div class="l">need rework (amendments)</div></div>
+    </div>
+    <div class="grid g2">
+      <div class="card"><h2>Key facts</h2><table>${factRows || '<tr><td class="muted">No facts detected — edit them manually.</td></tr>'}</table></div>
+      <div class="card"><h2>Disqualifier checklist</h2><p class="small muted">Format rules, certifications and "unacceptable if…" items. Green once Verified.</p>
+        ${s.disq.length ? s.disq.map(r => `<div class="row" style="padding:4px 0;border-bottom:1px solid var(--line);flex-wrap:nowrap;align-items:flex-start"><span class="chip ${r.status === 'Verified' ? 'ok' : ['Addressed'].includes(r.status) ? 'warn' : 'bad'}">${r.status === 'Verified' ? 'OK' : r.status === 'Addressed' ? 'Check' : 'Open'}</span><span class="small"><b>${reqLabel(p, r.id)}</b> ${esc(short(r.text, 110))}</span></div>`).join('') : '<p class="muted">None detected.</p>'}</div>
+      <div class="card"><h2>Coming up</h2>${ms.length ? ms.map(m => `<div class="ms"><div class="d">${fmtD(m.date)}</div><div>${esc(m.name)}</div></div>`).join('') : '<p class="muted">Set a due date to plan the schedule.</p>'}<p><a href="#/schedule">Full schedule →</a></p></div>
+      <div class="card"><h2>Coverage by volume</h2>${coverageByVolume(p)}</div>
+      <div class="card"><h2>Recent activity</h2>${p.log.slice(0, 10).map(l => `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="muted">${fmtDT(l.ts)} · ${esc(userName(l.user))}</span><br><b>${esc(l.action)}</b> ${esc(short(l.detail, 120))}</div>`).join('') || '<p class="muted">No activity yet.</p>'}</div>
+    </div>`;
+};
+function coverageByVolume(p){
+  if(!p.outline.length) return `<p class="muted">Generate the outline to see coverage by volume.</p><a class="btn" href="#/outline">Outline →</a>`;
+  return p.outline.filter(n => n.level === 0).map(v => {
+    const prefix = v.num.replace(/\.0$/, '');
+    const rs = p.reqs.filter(r => r.active && (r.location === v.num || r.location.startsWith(prefix + '.')));
+    const done = rs.filter(r => ['Addressed','Verified'].includes(r.status)).length; const pct = rs.length ? Math.round(done * 100 / rs.length) : 0;
+    return `<div style="margin:8px 0"><div class="row sb small"><b>${esc(v.title)}</b><span>${done}/${rs.length}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  }).join('');
+}
+function editFacts(){
+  const f = P().facts; const keys = ['solNo','dueDate','dueTime','qaDue','submission','naics','setAside','contractType','font','margins'];
+  modal('Edit key facts', keys.map(k => `<label class="f">${FACT_LABELS[k]}</label><input data-k="${k}" value="${esc(f[k] || '')}">`).join('') + `<p class="small muted">Manual edits are kept when documents are re-parsed, unless an amendment changes the same fact.</p>`,
+    () => { const facts = {}; document.querySelectorAll('#modal [data-k]').forEach(i => { if(i.value !== (f[i.dataset.k] || '')) facts[i.dataset.k] = i.value; }); return act('facts.update', {facts}, 'Key facts saved'); });
+}
+
+/* ---------- Documents ---------- */
+V.documents = p => {
+  const hasBase = p.docs.some(d => d.kind === 'Base RFP');
+  return `<h1>Documents</h1><p class="sub">Upload the solicitation package. PDF, DOCX and TXT are parsed in the browser; every requirement keeps a link to its source paragraph.</p>
+  ${can('ingest') ? `<div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <label class="small">Document type <select id="dkind">${['Base RFP','Attachment','Amendment','Q&A'].map(k => `<option ${(!hasBase && k === 'Base RFP') || (hasBase && k === 'Amendment') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label class="small">Amendment format <select id="dmode"><option value="full">Full conformed RFP (detects deletions)</option><option value="pages">Change pages only</option></select></label>
+    </div>
+    <div class="drop" id="drop"><b>Drop files here</b> or <label class="btn sm" style="display:inline-block">Browse<input type="file" id="dfile" multiple accept=".pdf,.docx,.txt,.md" hidden></label> <button class="btn sm" onclick="pasteDoc()">Paste text</button>
+      <div class="small muted" style="margin-top:6px">Base RFP first, then attachments (e.g. a separate PWS), then amendments in order.</div><div id="dstatus" class="small" style="margin-top:8px"></div></div>
+    <div class="row" style="margin-top:12px"><span class="small muted">No RFP handy?</span><button class="btn sm" onclick="loadDemo()">Load sample RFP + demo data</button><button class="btn sm" onclick="loadSampleAmendment()" ${hasBase ? '' : 'disabled'}>Upload sample Amendment 0001</button></div>
+  </div>` : `<div class="card muted">Your role can view documents but not upload them.</div>`}
+  <div class="card"><h2>Package (${p.docs.length})</h2>${p.docs.length ? `<div class="tw"><table><tr><th>Name</th><th>Type</th><th>Version</th><th>Size</th><th>Uploaded</th><th></th></tr>
+    ${p.docs.map(d => `<tr><td>${esc(d.name)}</td><td><span class="chip">${esc(d.kind)}</span></td><td>${esc(d.ver)}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td class="small">${fmtDT(d.uploadedAt)}<br><span class="muted">${esc(userName(d.by))}</span></td><td><button class="btn sm" onclick="viewDoc('${d.id}')">View text</button> ${can('ingest') ? `<button class="btn sm danger" onclick="if(confirm('Remove this document record? Extracted requirements stay.'))act('docs.delete',{id:'${d.id}'})">Remove</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nothing uploaded yet.</p>'}</div>`;
+};
+V.documents_after = () => {
+  const drop = $('#drop'); if(!drop) return;
+  const handle = files => ingestFiles([...files]);
+  $('#dfile').onchange = e => handle(e.target.files);
+  ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => handle(e.dataTransfer.files));
+};
+async function readFile(file){
+  const ext = file.name.split('.').pop().toLowerCase();
+  if(ext === 'pdf'){
+    await loadScript(CDN.pdf); pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+    const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise; let out = '';
+    for(let i = 1; i <= pdf.numPages; i++){
+      const c = await (await pdf.getPage(i)).getTextContent(); let lastY = null, line = '';
+      c.items.forEach(it => { const y = Math.round(it.transform[5]); if(lastY !== null && Math.abs(y - lastY) > 2){ out += line.trim() + '\n'; line = ''; } line += (line && !/\s$/.test(line) && !/^\s/.test(it.str) ? ' ' : '') + it.str; lastY = y; });
+      out += line.trim() + '\n\n';
+    }
+    return out;
+  }
+  if(ext === 'docx'){ await loadScript(CDN.mammoth); return (await mammoth.extractRawText({arrayBuffer: await file.arrayBuffer()})).value; }
+  return await file.text();
+}
+async function ingestFiles(files){
+  const kind = $('#dkind').value, mode = $('#dmode').value, st = $('#dstatus');
+  for(const f of files){
+    st.innerHTML = `<span class="spin"></span> Reading ${esc(f.name)}…`;
+    try { const text = await readFile(f); if(!text.trim()) throw new Error('No text found (scanned PDFs need OCR first).'); const r = await act('docs.ingest', {name: f.name, text, kind, mode}); if(r) toast(kind === 'Amendment' ? `${f.name}: ${r.amendment.changes.length} changes found — review on the Amendments page` : `${f.name}: ${r.reqs || 0} requirements extracted`, 'ok'); }
+    catch(e){ toast(f.name + ': ' + e.message, 'bad'); }
+  }
+  if(kind === 'Amendment') location.hash = '#/amendments';
+}
+function pasteDoc(){
+  modal('Paste solicitation text', `<label class="f">Name</label><input id="pn" value="Pasted text"><label class="f">Text</label><textarea id="pt" style="min-height:240px" placeholder="Paste the RFP, a section, or an amendment…"></textarea>`,
+    async () => { const kind = $('#dkind').value; const r = await act('docs.ingest', {name: $('#pn').value, text: $('#pt').value, kind, mode: $('#dmode').value}); if(r && kind === 'Amendment') location.hash = '#/amendments'; return !!r; }, 'Ingest');
+}
+function viewDoc(id){ const d = P().docs.find(x => x.id === id); modal(d.name, `<pre style="white-space:pre-wrap;font-size:12px;max-height:60vh;overflow:auto">${esc(d.text)}</pre>`); }
+
+/* ---------- Shred review ---------- */
+V.shred = p => {
+  if(!p.baseline.length) return `<h1>Shred Review</h1>` + emptyState('Load a solicitation to review extracted requirements.');
+  const sec = new URLSearchParams(location.hash.split('?')[1] || '').get('s') || 'L';
+  const secs = [...new Set(p.baseline.map(x => x.section))];
+  const paras = p.baseline.filter(x => x.section === sec);
+  const reqBy = {}; p.reqs.forEach(r => (reqBy[r.paraRef] = reqBy[r.paraRef] || []).push(r));
+  return `<h1>Shred Review</h1><p class="sub">Every "shall / must / will" statement is pulled out with its source paragraph. Retire false positives, or add a paragraph the extractor missed.</p>
+  <div class="row" style="margin-bottom:12px">${secs.map(s => { const n = p.reqs.filter(r => r.active && r.section === s).length; return `<a class="btn sm ${s === sec ? 'pri' : ''}" href="#/shred?s=${s}">${s === 'GEN' ? 'Cover' : 'Section ' + s} <span class="small">(${n})</span></a>`; }).join('')}</div>
+  <div class="card">${paras.map(x => {
+    const rs = (reqBy[x.ref] || []);
+    if(x.heading) return `<h3 style="margin-top:14px">${esc(x.text)}</h3>`;
+    let html = esc(x.text); rs.filter(r => r.active).forEach(r => { const e = esc(r.text); if(html.includes(e)) html = html.replace(e, `<span class="req-hl">${e}</span>`); });
+    html = html.replace(/\b(shall|must|will)\b/gi, '<b>$1</b>');
+    return `<div class="para ${rs.some(r => r.active) ? 'has' : ''}"><span class="ref">${esc(x.ref)}</span>${html}
+      <div style="margin-top:6px">${rs.map(r => `<span class="chip ${r.active ? '' : 'bad'}" title="${esc(r.text)}">${reqLabel(p, r.id)} · ${esc(r.type)}${r.disq ? ' · ⚠' : ''}${r.active ? '' : ' · retired'}</span>${can('editMatrix') ? (r.active ? `<button class="btn sm" onclick="act('reqs.update',{id:'${r.id}',fields:{status:'Retired',notes:'Rejected in shred review'}})">Retire</button>` : `<button class="btn sm" onclick="act('reqs.update',{id:'${r.id}',fields:{status:'Not started'}})">Restore</button>`) : ''} `).join('')}
+      ${can('editMatrix') ? `<button class="btn sm" onclick="addReqFrom('${esc(x.ref)}')">+ Add as requirement</button>` : ''}</div></div>`;
+  }).join('')}</div>`;
+};
+function addReqFrom(ref){ modal('Add requirement from ' + ref, `<label class="f">Requirement text</label><textarea id="art">${esc(paraText(P(), ref))}</textarea>`, () => act('reqs.add', {paraRef: ref, text: $('#art').value.trim()}, 'Requirement added')); }
+
+/* ---------- Compliance matrix ---------- */
+const MF = {q: '', type: '', sec: '', status: '', owner: '', retired: false};
+V.matrix = p => {
+  if(!p.baseline.length) return `<h1>Compliance Matrix</h1>` + emptyState('The matrix is built automatically when you load a solicitation.');
+  const users = D().users;
+  let rows = p.reqs.filter(r => (MF.retired || r.active) && (!MF.type || r.type === MF.type) && (!MF.sec || r.section === MF.sec) && (!MF.status || r.status === MF.status) && (!MF.owner || (MF.owner === '_none' ? !r.owner : r.owner === MF.owner)) && (!MF.q || norm(r.text + ' ' + r.paraRef + ' ' + r.location + ' ' + reqLabel(p, r.id)).includes(norm(MF.q))));
+  const s = stats(p);
+  const lnk = id => id ? `<a href="#/matrix" onclick="MF.q='${reqLabel(p, id)}';render();return false" class="chip">${reqLabel(p, id)}</a>` : '<span class="muted small">—</span>';
+  const locs = ['All volumes', 'Reps & Certs', 'Basis of award — no response', ...p.outline.map(n => n.num)];
+  return `<div class="row sb"><div><h1>Compliance Matrix</h1><p class="sub">Three-way trace: Section L instruction ↔ Section M criterion ↔ PWS task ↔ proposal location. ${s.total} active · ${s.cov}% addressed · ${s.unassigned} unassigned · ${s.noLoc} without location.</p></div>
+    <div class="row"><button class="btn" onclick="exportMatrix('internal')">Export internal</button><button class="btn pri" onclick="exportMatrix('submission')">Export submission matrix</button></div></div>
+  <div class="card"><div class="row">
+    <input placeholder="Search text, ref, R-ID…" value="${esc(MF.q)}" oninput="MF.q=this.value;clearTimeout(window._mt);window._mt=setTimeout(()=>{render();const i=document.querySelector('main input');i.focus();i.setSelectionRange(i.value.length,i.value.length)},300)" style="min-width:220px">
+    <select onchange="MF.sec=this.value;render()"><option value="">All sections</option>${[...new Set(p.reqs.map(r => r.section))].map(x => `<option ${MF.sec === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <select onchange="MF.type=this.value;render()"><option value="">All types</option>${REQ_TYPES.map(x => `<option ${MF.type === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <select onchange="MF.status=this.value;render()"><option value="">All statuses</option>${STATUSES.map(x => `<option ${MF.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <select onchange="MF.owner=this.value;render()"><option value="">All owners</option><option value="_none" ${MF.owner === '_none' ? 'selected' : ''}>Unassigned</option>${users.map(u => `<option value="${u.id}" ${MF.owner === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
+    <label class="small"><input type="checkbox" ${MF.retired ? 'checked' : ''} onchange="MF.retired=this.checked;render()"> show retired</label>
+    ${can('editMatrix') ? `<button class="btn sm" onclick="act('reqs.relink',{},'Links rebuilt')">Rebuild L/M/PWS links</button>` : ''}
+    <span class="small muted">${rows.length} shown</span></div></div>
+  <div class="tw"><table><tr><th>ID</th><th>Source</th><th style="min-width:300px">Requirement</th><th>L</th><th>M</th><th>PWS</th><th style="min-width:110px">Location</th><th style="min-width:130px">Owner</th><th style="min-width:120px">Status</th><th style="min-width:150px">Evidence / proof point</th><th style="min-width:130px">Internal notes</th></tr>
+  ${rows.map(r => { const ed = canEditRow(r); const dis = ed ? '' : 'disabled'; return `<tr style="${r.active ? '' : 'opacity:.5'}">
+    <td><b>${reqLabel(p, r.id)}</b>${r.history.length ? `<br><a href="#" class="small" onclick="showHistory('${r.id}');return false">${esc(r.ver)} ⟲</a>` : ''}</td>
+    <td><span class="chip ${r.section}">${esc(r.section)}</span><div class="small muted">${esc(r.paraRef)}</div></td>
+    <td>${esc(r.text)}<div><span class="chip">${esc(r.type)}</span>${r.disq ? '<span class="chip bad">disqualifier</span>' : ''}</div></td>
+    <td>${r.section === 'L' ? '' : lnk(r.lRef)}</td><td>${r.section === 'M' ? '' : lnk(r.mRef)}</td><td>${['C','PWS'].includes(r.section) ? '' : lnk(r.pwsRef)}</td>
+    <td><input list="locs" value="${esc(r.location)}" ${dis} onchange="act('reqs.update',{id:'${r.id}',fields:{location:this.value}})"></td>
+    <td><select ${can('editMatrix') ? '' : 'disabled'} onchange="act('reqs.update',{id:'${r.id}',fields:{owner:this.value}})"><option value="">— unassigned —</option>${users.map(u => `<option value="${u.id}" ${r.owner === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></td>
+    <td><select ${dis} onchange="act('reqs.update',{id:'${r.id}',fields:{status:this.value}})">${STATUSES.map(x => `<option ${r.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
+    <td><input value="${esc(r.evidence)}" ${dis} placeholder="metric, method, CPARS…" onchange="act('reqs.update',{id:'${r.id}',fields:{evidence:this.value}})"></td>
+    <td><input value="${esc(r.notes)}" ${dis} onchange="act('reqs.update',{id:'${r.id}',fields:{notes:this.value}})"></td></tr>`; }).join('')}
+  </table></div><datalist id="locs">${locs.map(l => `<option value="${esc(l)}">`).join('')}</datalist>`;
+};
+function showHistory(id){ const p = P(), r = p.reqs.find(x => x.id === id); modal(reqLabel(p, id) + ' history', r.history.map(h => `<div class="para"><b>${esc(h.ver)}</b> · ${esc(h.change)} <span class="muted small">${fmtDT(h.ts)}</span>${h.old && h.new ? `<div style="margin-top:6px">${wordDiff(h.old, h.new)}</div>` : h.old ? `<div><del>${esc(h.old)}</del></div>` : ''}</div>`).join('') || 'No changes.'); }
+async function exportMatrix(kind){
+  const p = P(); const sub = kind === 'submission';
+  const rows = p.reqs.filter(r => r.active).map(r => {
+    const o = {'Req ID': reqLabel(p, r.id), 'Solicitation ref': r.paraRef, 'Section': r.section, 'Requirement': r.text, 'Section L': reqLabel(p, r.lRef) || (r.section === 'L' ? r.paraRef : ''), 'Section M': reqLabel(p, r.mRef) || (r.section === 'M' ? r.paraRef : ''), 'PWS': reqLabel(p, r.pwsRef) || (['C','PWS'].includes(r.section) ? r.paraRef : ''), 'Proposal location': r.location};
+    if(sub){ const n = p.outline.find(x => x.num === r.location); if(n) o['Proposal location'] = `${r.location} ${n.title}`; return o; }
+    return Object.assign(o, {'Type': r.type, 'Disqualifier': r.disq ? 'Yes' : '', 'Owner': userName(r.owner), 'Status': r.status, 'Evidence': r.evidence, 'Internal notes': r.notes, 'Version': r.ver});
+  });
+  const fname = `${(p.facts.solNo || p.name).replace(/[^\w-]+/g, '_')}_${sub ? 'Compliance_Matrix' : 'Matrix_INTERNAL'}`;
+  try {
+    await loadScript(CDN.xlsx);
+    const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = Object.keys(rows[0] || {}).map(k => ({wch: k === 'Requirement' ? 70 : 16}));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sub ? 'Compliance Matrix' : 'Internal Matrix'); XLSX.writeFile(wb, fname + '.xlsx');
+  } catch(e){
+    const keys = Object.keys(rows[0] || {}); const csv = [keys.join(','), ...rows.map(r => keys.map(k => '"' + String(r[k] ?? '').replace(/"/g, '""') + '"').join(','))].join('\n');
+    download(fname + '.csv', csv, 'text/csv'); toast('Excel library unavailable — exported CSV instead.');
+  }
+  log(p, 'Matrix exported', kind); Store.save();
+}
+
+/* ---------- Amendments & Q&A ---------- */
+V.amendments = p => {
+  const pend = p.amendments.filter(a => a.status === 'pending'), done = p.amendments.filter(a => a.status !== 'pending');
+  const amb = p.baseline.length ? ambiguities(p) : [];
+  return `<h1>Amendments &amp; Q&amp;A</h1><p class="sub">Each amendment is compared with the current baseline. Review the redline and the proposed matrix updates, then apply. Owners of affected rows are notified.</p>
+  ${pend.map(a => amendCard(p, a)).join('') || `<div class="card muted">No amendments waiting. Upload one on the Documents page (type: Amendment).</div>`}
+  <div class="card"><h2>Amendment log &amp; acknowledgments</h2>${done.length ? `<table><tr><th>Version</th><th>File</th><th>Status</th><th>Changes</th><th>Applied</th><th>Acknowledged in submission</th></tr>${done.map(a => `<tr><td><b>${esc(a.ver)}</b></td><td>${esc(a.name)}</td><td><span class="chip ${a.status === 'applied' ? 'ok' : 'bad'}">${a.status}</span></td><td>${a.changes.length} changes · ${a.actions.filter(x => x.applied).length}/${a.actions.length} updates accepted</td><td class="small">${fmtDT(a.appliedAt)} ${esc(userName(a.appliedBy))}</td><td>${a.status === 'applied' ? `<label><input type="checkbox" ${a.ack ? 'checked' : ''} ${can('applyAmend') ? '' : 'disabled'} onchange="act('amend.ack',{id:'${a.id}',ack:this.checked})"> SF-30 / cover letter</label>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">None yet.</p>'}
+    ${done.some(a => a.status === 'applied' && !a.ack) ? '<p class="bad-t small">⚠ Unacknowledged amendments are a common cause of rejection.</p>' : ''}</div>
+  <div class="grid g2">
+    <div class="card"><h2>Suggested clarification questions</h2><p class="small muted">Vague wording, Section M items with no Section L instruction, and conflicting limits. Submit before the questions deadline${p.facts.qaDue ? ' (' + esc(p.facts.qaDue) + ')' : ''}.</p>
+      ${amb.map((x, i) => `<div class="para"><span class="chip warn">${esc(x.kind)}</span> ${esc(x.q)} ${can('qa') ? `<button class="btn sm" onclick="addQa(${i})">Add to Q&amp;A log</button>` : ''}</div>`).join('') || '<p class="muted">No ambiguities detected.</p>'}</div>
+    <div class="card"><div class="row sb"><h2>Q&amp;A log</h2>${can('qa') ? `<button class="btn sm" onclick="editQa()">+ Question</button>` : ''}</div>
+      ${p.qa.length ? p.qa.map(q => `<div class="para"><div class="row sb"><span class="chip ${q.answer ? 'ok' : 'warn'}">${q.answer ? 'Answered' : esc(q.status || 'Draft')}</span>${can('qa') ? `<span><button class="btn sm" onclick="editQa('${q.id}')">Edit</button><button class="btn sm danger" onclick="act('qa.delete',{id:'${q.id}'})">×</button></span>` : ''}</div><b>Q:</b> ${esc(q.question)}${q.answer ? `<br><b>A:</b> ${esc(q.answer)}` : ''}${q.affects ? `<div class="small muted">Affects: ${esc(q.affects)}</div>` : ''}</div>`).join('') : '<p class="muted">No questions logged.</p>'}</div>
+  </div>`;
+};
+function amendCard(p, a){
+  const kinds = {added: 'ok', changed: 'warn', deleted: 'bad'}, ak = {add: 'ok', update: 'warn', retire: 'bad'};
+  return `<div class="card" style="border-color:#e0a100"><div class="row sb"><div><h2>${esc(a.ver)} — ${esc(a.name)}</h2><p class="small muted">Uploaded ${fmtDT(a.uploadedAt)} by ${esc(userName(a.by))} · ${a.mode === 'full' ? 'full conformed copy' : 'change pages'} · ${a.changes.length} paragraph changes</p></div>
+    ${can('applyAmend') ? `<div class="row"><button class="btn danger" onclick="if(confirm('Discard this amendment without applying it?'))act('amend.discard',{id:'${a.id}'})">Discard</button><button class="btn pri" onclick="applyAmend('${a.id}')">Apply selected updates</button></div>` : '<span class="muted small">Only a Proposal Manager or Admin can apply amendments.</span>'}</div>
+    ${a.factChanges.length ? `<div class="para" style="border-left-color:var(--bad);background:var(--badbg)"><b>Key-date / rule changes</b>${a.factChanges.map(f => `<div>${esc(FACT_LABELS[f.key] || f.key)}: <del>${esc(f.old || '—')}</del> → <ins>${esc(f.new)}</ins></div>`).join('')}</div>` : ''}
+    <h3 style="margin-top:12px">Proposed matrix updates (${a.actions.length})</h3>
+    ${a.actions.length ? `<div class="row" style="margin-bottom:6px"><label class="small"><input type="checkbox" checked onchange="document.querySelectorAll('.act-${a.id}').forEach(c=>c.checked=this.checked)"> select all</label></div>` : '<p class="muted small">No requirement-level changes.</p>'}
+    ${a.actions.map(x => { const r = p.reqs.find(q => q.id === x.reqId); return `<div class="flag ${x.kind === 'retire' ? 'high' : x.kind === 'update' ? 'med' : 'low'}"><input type="checkbox" class="act-${a.id}" value="${x.id}" checked><div style="flex:1"><span class="chip ${ak[x.kind]}">${x.kind === 'add' ? 'New requirement' : x.kind === 'update' ? 'Update' : 'Retire'}</span> <span class="small muted">${esc(a.changes[x.ci].ref)}</span> ${r ? `<b>${reqLabel(p, r.id)}</b> ${r.owner ? `<span class="small muted">owner: ${esc(userName(r.owner))}</span>` : ''} ${['Addressed','Verified','Drafted'].includes(r.status) && x.kind === 'update' ? '<span class="chip bad">will reset to Needs rework</span>' : ''}` : ''}
+      <div style="margin-top:4px">${x.kind === 'update' ? wordDiff(x.oldText, x.newText) : x.kind === 'retire' ? `<del>${esc(x.text)}</del>` : `<ins>${esc(x.text)}</ins>`}</div></div></div>`; }).join('')}
+    <details style="margin-top:10px"><summary class="small"><b>Full redline (${a.changes.length} paragraphs)</b></summary>${a.changes.map(c => `<div class="para"><span class="chip ${kinds[c.kind]}">${c.kind}</span> <span class="ref">${esc(c.ref)}</span><div style="margin-top:4px">${c.kind === 'changed' ? wordDiff(c.oldText, c.newText) : c.kind === 'added' ? `<ins>${esc(c.newText)}</ins>` : `<del>${esc(c.oldText)}</del>`}</div></div>`).join('')}</details>
+  </div>`;
+}
+function applyAmend(id){ const sel = [...document.querySelectorAll('.act-' + id)].filter(c => c.checked).map(c => c.value); act('amend.apply', {id, selected: sel}, 'Amendment applied — matrix, baseline and key facts updated'); }
+function addQa(i){ const x = ambiguities(P())[i]; act('qa.save', {question: x.q, status: 'Draft', affects: x.reqId ? reqLabel(P(), x.reqId) : '', answer: ''}, 'Added to Q&A log'); }
+function editQa(id){
+  const q = id ? P().qa.find(x => x.id === id) : {question: '', answer: '', status: 'Draft', affects: ''};
+  modal(id ? 'Edit question' : 'New question', `<label class="f">Question</label><textarea id="qq">${esc(q.question)}</textarea><label class="f">Status</label><select id="qs">${['Draft','Submitted','Answered'].map(s => `<option ${q.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select><label class="f">Government answer</label><textarea id="qa">${esc(q.answer)}</textarea><label class="f">Affects requirements (R-IDs)</label><input id="qf" value="${esc(q.affects)}">`,
+    () => act('qa.save', {id, question: $('#qq').value, status: $('#qs').value, answer: $('#qa').value, affects: $('#qf').value}, 'Saved'));
+}
+
+/* ---------- Outline ---------- */
+V.outline = p => {
+  if(!p.baseline.length) return `<h1>Outline</h1>` + emptyState('Load a solicitation, then generate the annotated outline.');
+  const orph = orphans(p); const users = D().users;
+  const mParaOpts = [...new Set(p.reqs.filter(r => r.active && r.section === 'M').map(r => r.paraRef))];
+  return `<div class="row sb"><div><h1>Annotated Outline</h1><p class="sub">Built from Section L volume structure with Section M subfactors layered in and PWS tasks under the technical approach. Page budgets come from Section L limits.</p></div>
+    ${can('editOutline') ? `<div class="row"><button class="btn" onclick="act('outline.add',{parent:'',title:'New volume'})">+ Volume</button><button class="btn pri" onclick="${p.outline.length ? "if(confirm('Regenerate the outline? Drafts linked to removed sections will be orphaned.'))" : ''}act('outline.generate',{},'Outline generated')">${p.outline.length ? 'Regenerate' : 'Generate outline'}</button></div>` : ''}</div>
+  ${p.outline.length && orph.length ? `<div class="card" style="border-color:var(--bad);background:var(--badbg)"><b>${orph.length} Section M item${orph.length > 1 ? 's have' : ' has'} no home.</b> Evaluators score against Section M — add a section for each before writing starts.${orph.map(r => `<div class="small" style="margin-top:4px">${esc(r.paraRef)}: ${esc(short(r.text, 140))}</div>`).join('')}</div>` : ''}
+  ${p.outline.length ? `<div class="card tree" style="padding:0">${p.outline.map(n => {
+    const rs = p.reqs.filter(r => r.active && r.location === n.num); const words = (p.drafts[n.id] || '').trim() ? p.drafts[n.id].trim().split(/\s+/).length : 0; const est = words / (+p.settings.wpp || 500);
+    return `<div class="n l${n.level}"><span class="mono" style="min-width:52px">${esc(n.num)}</span>
+      ${can('editOutline') ? `<input value="${esc(n.title)}" style="flex:1;min-width:140px" onchange="act('outline.update',{id:'${n.id}',fields:{title:this.value}})">` : `<span style="flex:1">${esc(n.title)}</span>`}
+      ${n.mParaRef ? `<span class="chip M" title="Section M home">${esc(n.mParaRef)}</span>` : ''}${n.isTask ? `<span class="chip C">${esc(n.taskRef)}</span>` : ''}
+      <span class="chip" title="Requirements located here">${rs.length} req</span>
+      <span class="small ${n.pages && est > n.pages ? 'bad-t' : 'muted'}" title="Estimated pages / budget">${est ? est.toFixed(1) : '0'}/</span><input type="number" step="0.5" min="0" value="${n.pages ?? ''}" style="width:62px" title="Page budget" ${can('editOutline') ? '' : 'disabled'} onchange="act('outline.update',{id:'${n.id}',fields:{pages:this.value===''?null:+this.value}})"><span class="small muted">pp</span>
+      <select style="width:130px" ${can('editOutline') ? '' : 'disabled'} onchange="act('outline.update',{id:'${n.id}',fields:{owner:this.value}})"><option value="">owner…</option>${users.map(u => `<option value="${u.id}" ${n.owner === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
+      ${can('editOutline') ? `<select style="width:90px" title="Section M home" onchange="act('outline.home',{id:'${n.id}',mParaRef:this.value})"><option value="">M home…</option>${mParaOpts.map(m => `<option ${n.mParaRef === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select><button class="btn sm" onclick="addChild('${n.id}')">+</button><button class="btn sm danger" onclick="if(confirm('Delete ${esc(n.num)} and its children?'))act('outline.delete',{id:'${n.id}'})">×</button>` : ''}
+      <a class="btn sm" href="#/drafts?n=${n.id}">Write</a></div>`;
+  }).join('')}</div>` : '<div class="card muted">No outline yet.</div>'}`;
+};
+function addChild(parent){ modal('Add section', `<label class="f">Title</label><input id="ct">`, () => act('outline.add', {parent, title: $('#ct').value || 'New section'})); }
+
+/* ---------- Drafts & gap check ---------- */
+V.drafts = p => {
+  if(!p.outline.length) return `<h1>Drafts &amp; Gap Check</h1><div class="card">Generate the outline first. <a href="#/outline">Outline →</a></div>`;
+  const sel = new URLSearchParams(location.hash.split('?')[1] || '').get('n') || (p.outline.find(n => n.level > 0) || p.outline[0]).id;
+  const n = p.outline.find(x => x.id === sel) || p.outline[0];
+  const gaps = gapCheck(p); const mine = gaps.filter(g => g.node === n.id);
+  const rs = p.reqs.filter(r => r.active && r.location === n.num);
+  const text = p.drafts[n.id] || ''; const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const counts = {}; gaps.forEach(g => counts[g.node] = (counts[g.node] || 0) + 1);
+  const themes = p.themes.filter(t => t.node === n.id);
+  return `<h1>Drafts &amp; Gap Check</h1><p class="sub">Ten gap detectors (from GovEagle's common technical-volume failures) run on every save, not just at Red Team.</p>
+  <div class="split"><div class="card list" style="padding:8px;max-height:75vh;overflow:auto">${p.outline.map(o => `<a href="#/drafts?n=${o.id}" class="${o.id === n.id ? 'on' : ''}" style="padding-left:${10 + o.level * 14}px">${esc(o.num)} ${esc(short(o.title, 34))} ${counts[o.id] ? `<span class="cnt bad" style="float:right">${counts[o.id]}</span>` : (p.drafts[o.id] || '').trim() ? '<span class="ok-t" style="float:right">●</span>' : ''}</a>`).join('')}</div>
+  <div>
+    <div class="card"><div class="row sb"><h2>${esc(n.num)} ${esc(n.title)}</h2><span class="small muted">${words} words · ~${(words / (+p.settings.wpp || 500)).toFixed(1)} of ${n.pages ?? '—'} pages · owner: ${esc(userName(n.owner) || '—')}</span></div>
+      ${rs.length ? `<details><summary class="small"><b>${rs.length} requirements to address here</b></summary>${rs.map(r => `<div class="small" style="padding:3px 0"><span class="chip ${r.section}">${reqLabel(p, r.id)}</span>${esc(r.text)} <span class="chip ${['Addressed','Verified'].includes(r.status) ? 'ok' : ''}">${esc(r.status)}</span></div>`).join('')}</details>` : '<p class="small muted">No requirements are located at this section yet (set locations in the matrix).</p>'}
+      ${themes.length ? `<p class="small">Win themes for this section: ${themes.map(t => `<span class="chip ok">${esc(t.title)}</span>`).join('')}</p>` : ''}
+      <textarea id="draft" style="min-height:300px;margin-top:8px" ${can('write') ? '' : 'disabled'} placeholder="Write or paste this section…">${esc(text)}</textarea>
+      <div class="row" style="margin-top:8px">${can('write') ? `<button class="btn pri" onclick="act('drafts.save',{id:'${n.id}',text:$('#draft').value},'Saved — gap check re-run')">Save &amp; check</button><button class="btn" onclick="scaffold('${n.id}')">Insert structure scaffold</button>` : '<span class="muted small">Read-only for your role.</span>'}</div></div>
+    <div class="card"><h2>Gap flags for this section (${mine.length})</h2>${mine.map(gapHtml).join('') || '<p class="ok-t">No flags for this section.</p>'}</div>
+    <div class="card"><h2>All proposal gap flags (${gaps.length})</h2>${Object.keys(GAPS).map(k => { const g = gaps.filter(x => x.code === k); return `<div class="row sb small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span><b>${k}</b> ${GAPS[k]}</span><span class="chip ${g.length ? 'bad' : 'ok'}">${g.length}</span></div>`; }).join('')}
+      <details style="margin-top:8px"><summary class="small">Show all</summary>${gaps.map(g => gapHtml(g, true)).join('')}</details></div>
+  </div></div>`;
+};
+function gapHtml(g, withNode){ const n = P().outline.find(x => x.id === g.node); return `<div class="flag ${g.sev}"><div class="code">${g.code}</div><div><div class="small muted">${GAPS[g.code]}${withNode && n ? ` · <a href="#/drafts?n=${n.id}">${esc(n.num)}</a>` : ''}</div>${esc(g.msg)}${g.quote ? `<div class="small muted" style="margin-top:3px">“${esc(short(g.quote, 160))}”</div>` : ''}</div></div>`; }
+function scaffold(id){
+  const p = P(), n = p.outline.find(x => x.id === id); const rs = p.reqs.filter(r => r.active && r.location === n.num);
+  const ta = $('#draft'); const head = `${n.title}\n\n[Understanding of the need] What problem does the Government need solved, in its terms?\n\n[Approach — methods, tools, decision points] Our team will…\n\n[Who performs the work] Named roles and labor categories (must match the staffing plan and price volume).\n\n[Proof points] Metric, named method, or past-performance reference for each claim.\n\n[Benefit to the Government] Tie to the Section M criterion and the risk it reduces.\n\nRequirements addressed: ${rs.map(r => reqLabel(p, r.id)).join(', ') || '—'}\n`;
+  ta.value = ta.value.trim() ? ta.value + '\n\n' + head : head; ta.focus();
+}
+
+/* ---------- Win themes ---------- */
+V.themes = p => `<div class="row sb"><div><h1>Win Themes</h1><p class="sub">Tie each discriminator to a task area, the risk it reduces, its proof, and the section where evaluators will score it. Floating themes are flagged (G7).</p></div>${can('themes') ? `<button class="btn pri" onclick="editTheme()">+ Theme</button>` : ''}</div>
+  <div class="card">${p.themes.length ? `<div class="tw"><table><tr><th>Theme / discriminator</th><th>Customer hot button / risk addressed</th><th>Proof point</th><th>Placed in</th><th>Status</th><th></th></tr>${p.themes.map(t => { const n = p.outline.find(x => x.id === t.node); const fl = gapCheck(p).find(g => g.code === 'G7' && g.msg.includes(t.title)); return `<tr><td><b>${esc(t.title)}</b></td><td>${esc(t.risk)}</td><td>${esc(t.proof)}${/\d/.test(t.proof || '') ? '' : ' <span class="chip warn">no metric</span>'}</td><td>${n ? esc(n.num + ' ' + n.title) : '<span class="bad-t">not placed</span>'}</td><td>${fl ? '<span class="chip bad">floating</span>' : '<span class="chip ok">anchored</span>'}</td><td>${can('themes') ? `<button class="btn sm" onclick="editTheme('${t.id}')">Edit</button><button class="btn sm danger" onclick="act('themes.delete',{id:'${t.id}'})">×</button>` : ''}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">No win themes yet.</p>'}</div>`;
+function editTheme(id){
+  const p = P(), t = id ? p.themes.find(x => x.id === id) : {title: '', risk: '', proof: '', node: ''};
+  modal(id ? 'Edit win theme' : 'New win theme', `<label class="f">Theme / discriminator</label><input id="tt" value="${esc(t.title)}"><label class="f">Hot button or risk it addresses</label><input id="tr" value="${esc(t.risk)}"><label class="f">Proof point (metric, method, past performance)</label><input id="tp" value="${esc(t.proof)}"><label class="f">Place in outline section</label><select id="tn"><option value="">— not placed —</option>${p.outline.map(n => `<option value="${n.id}" ${t.node === n.id ? 'selected' : ''}>${esc(n.num + ' ' + n.title)}</option>`).join('')}</select>`,
+    () => act('themes.save', {id, title: $('#tt').value, risk: $('#tr').value, proof: $('#tp').value, node: $('#tn').value}, 'Theme saved'));
+}
+
+/* ---------- Pricing ---------- */
+V.pricing = p => {
+  const r = p.rates, calc = priceCalc(p), ed = can('price') ? '' : 'disabled', tk = tasks(p), real = realism(p);
+  return `<h1>Pricing</h1><p class="sub">Labor categories and hours stay attached to each task as the technical volume is written, so the basis of estimate matches the approach. ${esc(p.facts.contractType || '')}</p>
+  <div class="grid g2">
+    <div class="card"><h2>Indirect rates &amp; escalation</h2><div class="row">${[['fringe','Fringe %'],['oh','Overhead %'],['ga','G&A %'],['fee','Fee/profit %'],['esc','Escalation %/yr'],['optYears','Option years']].map(([k, l]) => `<label class="small">${l}<br><input type="number" step="0.1" value="${r[k]}" ${ed} style="width:90px" onchange="act('pricing.rates',{rates:{${k}:+this.value}})"></label>`).join('')}</div>
+      <p class="small muted">Wrap rate = (1+fringe)(1+OH)(1+G&amp;A)(1+fee) = <b>${loadedRate(1, r).toFixed(3)}×</b></p></div>
+    <div class="card"><h2>Total evaluated price</h2><div class="tile" style="border:0;padding:0"><div class="v">${money(calc.total)}</div><div class="l">${calc.yrs} periods (base + ${calc.yrs - 1} options)</div></div>
+      <table style="margin-top:8px"><tr>${calc.byYear.map((_, i) => `<th>${i ? 'OY' + i : 'Base'}</th>`).join('')}</tr><tr>${calc.byYear.map(v => `<td>${money(v)}</td>`).join('')}</tr></table></div>
+  </div>
+  <div class="card"><div class="row sb"><h2>Labor categories</h2>${can('price') ? `<button class="btn sm" onclick="act('pricing.lcat',{name:'New LCAT',level:'Mid',rate:60})">+ LCAT</button>` : ''}</div>
+    <div class="tw"><table><tr><th>Labor category</th><th>Level</th><th>Direct $/hr</th><th>Loaded $/hr</th><th>Hours priced</th><th></th></tr>${p.lcats.map(l => `<tr><td><input value="${esc(l.name)}" ${ed} onchange="act('pricing.lcat',{id:'${l.id}',name:this.value})"></td><td><select ${ed} onchange="act('pricing.lcat',{id:'${l.id}',level:this.value})">${['Junior','Mid','Senior','Principal'].map(x => `<option ${l.level === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td><input type="number" step="0.01" value="${l.rate}" ${ed} onchange="act('pricing.lcat',{id:'${l.id}',rate:+this.value})"></td><td>${money(loadedRate(l.rate, r))}</td><td>${p.staffing.filter(s => s.lcat === l.id).reduce((a, b) => a + (+b.hours || 0), 0).toLocaleString()}</td><td>${can('price') ? `<button class="btn sm danger" onclick="act('pricing.lcatDelete',{id:'${l.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div></div>
+  <div class="card"><div class="row sb"><h2>Staffing grid by task (hours per year)</h2>${can('price') && tk.length ? `<button class="btn sm" onclick="act('pricing.staff',{task:'${tk[0].id}',lcat:'${(p.lcats[0] || {}).id}',hours:960})">+ Row</button>` : ''}</div>
+    ${tk.length ? `<div class="tw"><table><tr><th>Task (outline)</th><th>Labor category</th><th>Hours / yr</th><th>Loaded rate</th><th>Total (all years)</th><th></th></tr>${calc.rows.map(s => `<tr><td><select ${ed} onchange="act('pricing.staff',{id:'${s.id}',task:this.value})">${tk.map(n => `<option value="${n.id}" ${s.task === n.id ? 'selected' : ''}>${esc(n.num + ' ' + short(n.title, 40))}</option>`).join('')}</select></td><td><select ${ed} onchange="act('pricing.staff',{id:'${s.id}',lcat:this.value})">${p.lcats.map(l => `<option value="${l.id}" ${s.lcat === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></td><td><input type="number" value="${s.hours}" ${ed} onchange="act('pricing.staff',{id:'${s.id}',hours:+this.value})"></td><td>${money(s.ld)}</td><td>${money(s.tot)}</td><td>${can('price') ? `<button class="btn sm danger" onclick="act('pricing.staffDelete',{id:'${s.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Generate the outline to price by task.</p>'}</div>
+  <div class="card"><h2>Cost / technical realism check</h2><p class="small muted">Compares the seniority the draft claims with the labor mix priced for the same task (feeds gap detector G6).</p>
+    <table><tr><th>Task</th><th>Hours/yr</th><th>Senior+Principal share</th><th>Seniority claims in draft</th><th>Result</th></tr>${real.map(x => `<tr><td>${esc(x.n.num + ' ' + short(x.n.title, 50))}</td><td>${x.hrs.toLocaleString()}</td><td>${Math.round(x.share * 100)}%</td><td>${x.claims}</td><td>${x.flag ? `<span class="${x.hrs ? 'bad-t' : 'warn-t'} small">${esc(x.flag)}</span>` : '<span class="chip ok">consistent</span>'}</td></tr>`).join('')}</table></div>`;
+};
+
+/* ---------- Reviews ---------- */
+V.reviews = p => {
+  const colors = ['Pink','Red','Gold']; const purpose = {Pink: 'Structure, outline and Section M subfactor homes', Red: 'Evaluator-style scoring against Section M', Gold: 'Final executive approval and compliance sign-off'};
+  return `<h1>Color Reviews</h1><p class="sub">Reviewers score like evaluators: strengths, weaknesses, deficiencies and risks, anchored to an outline section. The section owner is notified.</p>
+  <div class="grid g3">${colors.map(c => { const rs = p.reviews.filter(x => x.color === c); const cnt = f => rs.filter(x => x.finding === f).length; return `<div class="card"><h2>${c} Team</h2><p class="small muted">${purpose[c]}</p><div>${FINDINGS.map(f => cnt(f) ? `<span class="chip ${/Strength/.test(f) ? 'ok' : f === 'Risk' ? 'warn' : 'bad'}">${f}: ${cnt(f)}</span>` : '').join('') || '<span class="muted small">No findings yet</span>'}</div></div>`; }).join('')}</div>
+  ${can('review') && p.outline.length ? `<div class="card"><h2>Add finding</h2><div class="row"><select id="rc">${colors.map(c => `<option>${c}</option>`).join('')}</select><select id="rn">${p.outline.map(n => `<option value="${n.id}">${esc(n.num + ' ' + short(n.title, 40))}</option>`).join('')}</select><select id="rf">${FINDINGS.map(f => `<option>${f}</option>`).join('')}</select></div>
+    <textarea id="rt" style="min-height:70px;margin-top:8px" placeholder="What the evaluator would write, and the fix…"></textarea><button class="btn pri" style="margin-top:6px" onclick="if($('#rt').value.trim())act('reviews.save',{color:$('#rc').value,node:$('#rn').value,finding:$('#rf').value,comment:$('#rt').value},'Finding added')">Add finding</button></div>` : ''}
+  <div class="card"><h2>Findings (${p.reviews.length})</h2>${p.reviews.map(rv => { const n = p.outline.find(x => x.id === rv.node); return `<div class="para"><div class="row sb"><span><span class="chip">${esc(rv.color)}</span><span class="chip ${/Strength/.test(rv.finding) ? 'ok' : rv.finding === 'Risk' ? 'warn' : 'bad'}">${esc(rv.finding)}</span> ${n ? `<a href="#/drafts?n=${n.id}">${esc(n.num + ' ' + n.title)}</a>` : ''}</span><span class="small muted">${esc(userName(rv.by))} · ${fmtDT(rv.ts)} ${can('review') ? `<button class="btn sm danger" onclick="act('reviews.delete',{id:'${rv.id}'})">×</button>` : ''}</span></div>${esc(rv.comment)}</div>`; }).join('') || '<p class="muted">No findings.</p>'}</div>`;
+};
+
+/* ---------- Schedule ---------- */
+V.schedule = p => {
+  const ms = milestones(p);
+  return `<h1>Proposal Schedule</h1><p class="sub">Back-planned from the due date${p.facts.dueDate ? ` (${esc(p.facts.dueDate)} ${esc(p.facts.dueTime || '')})` : ''}. Questions deadline: ${esc(p.facts.qaDue || '—')}.</p>
+  <div class="card">${ms.length ? ms.map(m => { const d = daysTo(m.date); return `<div class="ms ${d < 0 ? 'past' : ''}"><div class="d">${fmtD(m.date)}</div><div style="flex:1">${esc(m.name)}</div><span class="chip ${d < 0 ? '' : d < 3 ? 'bad' : d < 7 ? 'warn' : ''}">${d < 0 ? 'done' : d === 0 ? 'today' : d + ' days'}</span></div>`; }).join('') : `<p class="muted">No due date found. ${can('ingest') ? '<button class="btn sm" onclick="editFacts()">Set key facts</button>' : ''}</p>`}</div>`;
+};
+
+/* ---------- Notifications ---------- */
+V.notifications = p => `<h1>Notifications</h1><p class="sub">Email queue. In the PHP build these are sent with mail()/SMTP; here they're simulated.</p>
+  <div class="card">${p.mail.length ? `<div class="tw"><table><tr><th>When</th><th>To</th><th>Subject</th><th>Body</th><th>Status</th></tr>${p.mail.map(m => `<tr><td class="small">${fmtDT(m.ts)}</td><td>${esc(userName(m.to))}<div class="small muted">${esc(m.toEmail)}</div></td><td>${esc(m.subject)}</td><td class="small">${esc(short(m.body, 160))}</td><td>${m.status === 'Queued' ? `<button class="btn sm" onclick="act('mail.markSent',{id:'${m.id}'})">Mark sent</button>` : `<span class="chip ok">${esc(m.status)}</span>`}</td></tr>`).join('')}</table></div>` : '<p class="muted">No notifications yet. Assigning owners, applying amendments and adding review findings create them.</p>'}</div>`;
+
+/* ---------- Users ---------- */
+V.users = p => `<div class="row sb"><div><h1>Users &amp; Roles</h1><p class="sub">Role-based access, matching the Muster pattern. Demo mode has no passwords.</p></div>${can('manageUsers') ? `<button class="btn pri" onclick="editUser()">+ User</button>` : ''}</div>
+  <div class="card"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Owns rows</th><th></th></tr>${D().users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me().id ? ' <span class="chip">you</span>' : ''}</td><td>${esc(u.email)}</td><td>${can('manageUsers') ? `<select onchange="act('users.save',{id:'${u.id}',role:this.value})">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>` : esc(u.role)}</td><td>${p.reqs.filter(r => r.active && r.owner === u.id).length}</td><td>${can('manageUsers') ? `<button class="btn sm" onclick="editUser('${u.id}')">Edit</button><button class="btn sm danger" onclick="if(confirm('Delete user?'))act('users.delete',{id:'${u.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div>
+  <div class="card"><h2>Permission matrix</h2><div class="tw"><table><tr><th>Permission</th>${ROLES.map(r => `<th>${r}</th>`).join('')}</tr>${Object.entries(PERMS).map(([k, rs]) => `<tr><td class="mono">${k}</td>${ROLES.map(r => `<td>${rs.includes(r) ? '<span class="ok-t">✓</span>' : ''}</td>`).join('')}</tr>`).join('')}</table></div>
+  <p class="small muted">Writers and other non-viewers can also update status, location and evidence on matrix rows they own.</p></div>`;
+function editUser(id){ const u = id ? D().users.find(x => x.id === id) : {name: '', email: '', role: 'Writer'}; modal(id ? 'Edit user' : 'New user', `<label class="f">Name</label><input id="un" value="${esc(u.name)}"><label class="f">Email</label><input id="ue" value="${esc(u.email)}"><label class="f">Role</label><select id="ur">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`, () => { if(!$('#un').value.trim()){ toast('Name is required', 'bad'); return false; } return act('users.save', {id, name: $('#un').value.trim(), email: $('#ue').value.trim(), role: $('#ur').value}, 'User saved'); }); }
+
+/* ---------- Data & migration ---------- */
+const SCHEMA = `-- SQLite schema for the PHP build (one row per object; JSON columns where noted)
+CREATE TABLE users       (id TEXT PRIMARY KEY, name TEXT, email TEXT UNIQUE, role TEXT, password_hash TEXT);
+CREATE TABLE projects    (id TEXT PRIMARY KEY, name TEXT, created TEXT, req_seq INTEGER, facts_json TEXT, rates_json TEXT, settings_json TEXT);
+CREATE TABLE documents   (id TEXT PRIMARY KEY, project_id TEXT, name TEXT, kind TEXT, ver TEXT, file_path TEXT, chars INTEGER, uploaded_at TEXT, uploaded_by TEXT);
+CREATE TABLE paragraphs  (id TEXT PRIMARY KEY, project_id TEXT, ref TEXT, section TEXT, text TEXT, heading INTEGER, sort INTEGER);
+CREATE TABLE requirements(id TEXT PRIMARY KEY, project_id TEXT, num INTEGER, para_ref TEXT, section TEXT, type TEXT, text TEXT, disq INTEGER,
+                          l_ref TEXT, m_ref TEXT, pws_ref TEXT, owner TEXT, status TEXT, location TEXT, evidence TEXT, notes TEXT, ver TEXT, active INTEGER);
+CREATE TABLE req_history (id INTEGER PRIMARY KEY AUTOINCREMENT, req_id TEXT, ver TEXT, ts TEXT, change TEXT, old_text TEXT, new_text TEXT);
+CREATE TABLE outline     (id TEXT PRIMARY KEY, project_id TEXT, num TEXT, title TEXT, level INTEGER, volume TEXT, parent TEXT, pages REAL, owner TEXT, m_para_ref TEXT, is_task INTEGER, task_ref TEXT, sort INTEGER);
+CREATE TABLE drafts      (outline_id TEXT PRIMARY KEY, project_id TEXT, text TEXT, updated_at TEXT, updated_by TEXT);
+CREATE TABLE amendments  (id TEXT PRIMARY KEY, project_id TEXT, ver TEXT, name TEXT, mode TEXT, status TEXT, ack INTEGER, uploaded_at TEXT, uploaded_by TEXT, applied_at TEXT, applied_by TEXT,
+                          changes_json TEXT, actions_json TEXT, fact_changes_json TEXT);
+CREATE TABLE qa          (id TEXT PRIMARY KEY, project_id TEXT, question TEXT, answer TEXT, status TEXT, affects TEXT, ts TEXT, by_user TEXT);
+CREATE TABLE themes      (id TEXT PRIMARY KEY, project_id TEXT, title TEXT, risk TEXT, proof TEXT, node TEXT);
+CREATE TABLE lcats       (id TEXT PRIMARY KEY, project_id TEXT, name TEXT, level TEXT, rate REAL);
+CREATE TABLE staffing    (id TEXT PRIMARY KEY, project_id TEXT, task TEXT, lcat TEXT, hours REAL);
+CREATE TABLE reviews     (id TEXT PRIMARY KEY, project_id TEXT, color TEXT, node TEXT, finding TEXT, comment TEXT, ts TEXT, by_user TEXT);
+CREATE TABLE activity_log(id TEXT PRIMARY KEY, project_id TEXT, ts TEXT, user_id TEXT, action TEXT, detail TEXT);
+CREATE TABLE mail_queue  (id TEXT PRIMARY KEY, project_id TEXT, ts TEXT, to_user TEXT, to_email TEXT, subject TEXT, body TEXT, status TEXT);`;
+V.data = p => `<h1>Data &amp; Migration</h1><p class="sub">Everything needed to move this POC into the Muster-style PHP/SQLite app.</p>
+  <div class="grid g2">
+    <div class="card"><h2>Backup &amp; restore</h2><div class="row"><button class="btn pri" onclick="download('workbench_all.json',JSON.stringify(D(),null,1),'application/json')">Export everything (JSON)</button><button class="btn" onclick="download((P().facts.solNo||'proposal')+'.json',JSON.stringify(P(),null,1),'application/json')">Export this proposal</button></div>
+      ${can('manageUsers') ? `<div class="row" style="margin-top:10px"><label class="btn">Import JSON<input type="file" accept=".json" hidden onchange="importJson(this.files[0])"></label><button class="btn danger" onclick="if(confirm('Erase all data in this browser and reset the demo?'))act('data.reset',{},'Reset')">Reset all data</button></div>` : ''}
+      <p class="small muted">The export JSON is the seed file for the SQLite import script.</p>
+      <label class="f">Words per page (page estimates)</label><input type="number" value="${p.settings.wpp}" onchange="act('settings.update',{wpp:+this.value})" style="width:120px"></div>
+    <div class="card"><h2>API endpoints (api.php?action=…)</h2><div style="columns:2;font-size:12px" class="mono">${Object.keys(Handlers).map(k => `<div>${k}</div>`).join('')}</div></div>
+  </div>
+  <div class="card"><h2>SQLite schema</h2><pre class="code">${esc(SCHEMA)}</pre></div>
+  <div class="card"><h2>Conversion checklist</h2><ol class="small">
+    <li>Create <span class="mono">data/</span> and <span class="mono">logs/</span>; run the schema above in <span class="mono">data/workbench.sqlite</span>.</li>
+    <li>Port each <span class="mono">Handlers[action]</span> to a PHP case; keep <span class="mono">PERMS</span> as the server-side role check.</li>
+    <li>Swap <span class="mono">API.call</span> for <span class="mono">fetch('api.php?action=…')</span> — the UI already awaits every call.</li>
+    <li>Store uploaded files under <span class="mono">data/uploads/&lt;project&gt;/</span>; parse server-side (pdftotext / PhpWord) or keep browser parsing and post the text.</li>
+    <li>Send <span class="mono">mail_queue</span> rows with mail() or SMTP on a cron or after each request.</li>
+    <li>Optional: add an LLM call for extraction, linking and cited drafting behind the same endpoints, with every output tied to a paragraph ref.</li>
+  </ol></div>`;
+function importJson(file){ if(!file) return; file.text().then(json => act('data.import', {json}, 'Imported')); }
+
+/* =========================================================================
+   7. Sample data (fictional agency)
+   ========================================================================= */
+const SAMPLE_RFP = `SOLICITATION, OFFER AND AWARD
+Department of Example Services (DES) - Office of Technology Modernization
+Solicitation No. DES-27-R-0042
+Enterprise Integration Support Services (EISS)
+
+SECTION B - SUPPLIES OR SERVICES AND PRICES/COSTS
+B.1 This is a hybrid Firm-Fixed-Price and Time-and-Materials contract. The period of performance consists of one 12-month base period and four 12-month option periods.
+B.2 The Offeror shall price all CLINs in Attachment J-2, Price Schedule, using the labor categories defined in Attachment J-3.
+
+SECTION C - DESCRIPTION/SPECIFICATIONS/PERFORMANCE WORK STATEMENT
+C.1 Background. DES operates more than 40 mission applications on a hybrid AWS and on-premises environment and seeks an integrator to modernize and sustain them.
+C.2 Scope. The Contractor shall provide enterprise integration, DevSecOps, and operations support for all DES mission applications.
+C.3 Tasks
+C.3.1 Program Management. The Contractor shall provide a Program Manager as the single point of contact for all contract matters. The Contractor shall deliver a Monthly Status Report no later than the 10th business day of each month. The Contractor shall maintain an Integrated Master Schedule updated biweekly.
+C.3.2 Enterprise Integration and API Management. The Contractor shall design, build, and operate an enterprise API gateway supporting at least 200 APIs. The Contractor shall implement automated API security testing within the CI/CD pipeline.
+C.3.3 DevSecOps and Cloud Operations. The Contractor shall operate CI/CD pipelines for all in-scope applications. The Contractor shall maintain 99.9 percent availability for production systems. The Contractor shall remediate critical vulnerabilities within 15 calendar days of discovery.
+C.3.4 Transition. The Contractor shall complete transition-in within 60 calendar days of award with no disruption to operations. The Contractor shall deliver a Transition-Out Plan 90 days before contract expiration.
+
+SECTION K - REPRESENTATIONS, CERTIFICATIONS, AND OTHER STATEMENTS OF OFFERORS
+K.1 The Offeror shall complete all representations and certifications in SAM.gov and shall include a copy of its current SAM registration in Volume IV.
+K.2 The Offeror must submit a signed Organizational Conflict of Interest (OCI) certification. Failure to submit the OCI certification will render the proposal unacceptable.
+
+SECTION L - INSTRUCTIONS, CONDITIONS, AND NOTICES TO OFFERORS
+L.1 General. Proposals are due no later than January 15, 2027 at 2:00 PM ET. Proposals shall be submitted electronically via the DES Procurement Portal. Questions shall be submitted in writing no later than December 18, 2026. This acquisition is a total small business set-aside under NAICS code 541512.
+L.2 Proposal Organization. The proposal shall consist of four volumes: Volume I – Technical, Volume II – Management, Volume III – Past Performance, and Volume IV – Price.
+L.2.1 Volume I shall not exceed 30 pages. Volume II shall not exceed 15 pages. Volume III shall not exceed 10 pages. Volume IV has no page limit.
+L.3 Format. Text shall be 12-point Times New Roman, single-spaced, with 1-inch margins on all sides. Each page shall include a header with the solicitation number and the Offeror's name. Exhibits and appendices shall count toward page limits.
+L.4 Volume I – Technical Instructions.
+L.4.1 The Offeror shall describe its technical approach to each task in Section C.3, including methods, tools, and decision points.
+L.4.2 The Offeror shall describe its approach to enterprise API management and integration, including security testing.
+L.4.3 The Offeror shall describe its DevSecOps approach to maintaining availability and remediating vulnerabilities as appropriate.
+L.4.4 The Offeror shall provide a sample Monthly Status Report as an appendix.
+L.5 Volume II – Management Instructions.
+L.5.1 The Offeror shall provide a staffing plan that identifies key personnel, their roles, qualifications, and availability.
+L.5.2 The Offeror shall provide resumes for the Program Manager and Solution Architect, not to exceed two pages each.
+L.5.3 The Offeror shall describe its transition-in approach and risk mitigation.
+L.6 Volume III – Past Performance Instructions. The Offeror shall submit no more than three past performance references for contracts of similar size and scope performed within the last five years.
+L.7 Volume IV – Price Instructions. The Offeror shall complete Attachment J-2 and shall provide a basis of estimate for each labor category and hours proposed.
+
+SECTION M - EVALUATION FACTORS FOR AWARD
+M.1 Basis for Award. The Government will award to the Offeror whose proposal represents the best value using a tradeoff process. Technical is more important than Management, which is more important than Past Performance. All non-price factors combined are significantly more important than price.
+M.2 Factor 1 – Technical.
+M.2.1 Subfactor 1 – Technical Approach. The Government will evaluate the degree to which the Offeror's approach demonstrates a clear understanding of each Section C.3 task and a feasible methodology.
+M.2.2 Subfactor 2 – API Management and Integration. The Government will evaluate the Offeror's approach to enterprise API management, including scalability and security testing.
+M.2.3 Subfactor 3 – Innovation. The Government will evaluate innovative tools or automation that reduce cost or risk to the Government.
+M.3 Factor 2 – Management. The Government will evaluate the staffing plan, the qualifications and availability of key personnel, and the transition-in approach.
+M.4 Factor 3 – Past Performance. The Government will evaluate the recency, relevancy, and quality of the Offeror's past performance.
+M.5 Factor 4 – Price. The Government will evaluate price for reasonableness and realism. The Government will assess whether the proposed labor mix is consistent with the technical approach.
+`;
+function sampleAmendmentText(){
+  return SAMPLE_RFP
+    .replace('Solicitation No. DES-27-R-0042', 'Solicitation No. DES-27-R-0042 Amendment 0001')
+    .replace('January 15, 2027 at 2:00 PM ET', 'January 22, 2027 at 2:00 PM ET')
+    .replace('Volume I shall not exceed 30 pages', 'Volume I shall not exceed 35 pages')
+    .replace('C.3.4 Transition.', 'C.3.5 Section 508 Accessibility. The Contractor shall ensure all delivered applications conform to the Revised Section 508 Standards. The Contractor shall deliver an Accessibility Conformance Report for each major release.\nC.3.4 Transition.')
+    .replace(/L\.4\.4 The Offeror shall provide a sample Monthly Status Report as an appendix\.\n/, '')
+    .replace('including scalability and security testing.', 'including scalability, API lifecycle governance, and automated security testing.');
+}
+async function loadDemo(){
+  const p = P();
+  if(p.baseline.length){ if(!confirm('This proposal already has a solicitation. Create a new proposal for the demo?')) return; await API.call('projects.create', {name: 'Demo — DES EISS'}); }
+  const r = await act('docs.ingest', {name: 'DES-27-R-0042_RFP.txt', text: SAMPLE_RFP, kind: 'Base RFP', mode: 'full'});
+  if(!r) return;
+  await API.call('outline.generate', {});
+  const q = P(); const U = n => (D().users.find(u => u.name === n) || {}).id || '';
+  const byNum = n => q.outline.find(o => o.num === n) || {};
+  q.outline.forEach(n => { if(n.level === 0) n.owner = /price/i.test(n.title) ? U('Jordan Diaz') : U('Pat Rivera'); else n.owner = n.isTask ? U('Alex Kim') : U('Sam Lee'); });
+  q.reqs.forEach((x, i) => { x.owner = x.section === 'B' || /price|basis of estimate/i.test(x.text) ? U('Jordan Diaz') : ['C','PWS'].includes(x.section) ? U('Alex Kim') : x.section === 'K' ? U('Pat Rivera') : (i % 3 ? U('Sam Lee') : ''); });
+  q.reqs.filter(x => x.section === 'L' && x.type === 'Format').forEach(x => x.status = 'Verified');
+  q.reqs.filter(x => x.section === 'C').slice(0, 3).forEach(x => { x.status = 'Addressed'; x.evidence = 'PMO playbook; MSR on-time 36/36 months (CPARS 2024)'; });
+  const pm = q.outline.find(o => o.isTask && /C\.3\.1/.test(o.taskRef)), api = q.outline.find(o => o.isTask && /C\.3\.2/.test(o.taskRef)), dev = q.outline.find(o => o.isTask && /C\.3\.3/.test(o.taskRef));
+  if(pm) q.drafts[pm.id] = 'The Contractor shall provide a Program Manager as the single point of contact for all contract matters. The Contractor shall deliver a Monthly Status Report no later than the 10th business day of each month. Our proven processes and robust governance ensure success. Reports are prepared by our team and are reviewed by the Program Manager. Risks are tracked and are mitigated as needed.';
+  if(api) q.drafts[api.id] = 'Our Solution Architect and two Senior Systems Engineers will stand up the Kong-based enterprise API gateway in the first 45 days, onboarding 60 APIs per quarter to reach 200 by month 10. Every merge request runs automated OWASP API Top 10 tests in the CI/CD pipeline; builds with critical findings are blocked. On a comparable Treasury program we cut API onboarding time from 21 days to 4 days. Our senior, certified architects bring seasoned expertise.';
+  if(dev) q.drafts[dev.id] = 'Our DevSecOps lead will operate GitLab CI pipelines for all 40 applications with blue-green deployments, sustaining 99.95% availability over 30 months on a similar DHS program. Critical vulnerabilities are triaged within 24 hours and remediated in an average of 6 days. A 508 Accessibility Specialist reviews each release.';
+  const L = n => (q.lcats.find(l => l.name === n) || {}).id;
+  if(pm) q.staffing.push({id: uid('s'), task: pm.id, lcat: L('Program Manager'), hours: 1920});
+  if(api){ q.staffing.push({id: uid('s'), task: api.id, lcat: L('Systems Engineer'), hours: 3840}); q.staffing.push({id: uid('s'), task: api.id, lcat: L('Junior Developer'), hours: 3840}); q.staffing.push({id: uid('s'), task: api.id, lcat: L('Solution Architect'), hours: 480}); }
+  if(dev){ q.staffing.push({id: uid('s'), task: dev.id, lcat: L('Senior Systems Engineer'), hours: 1920}); q.staffing.push({id: uid('s'), task: dev.id, lcat: L('Systems Engineer'), hours: 1920}); }
+  q.themes.push({id: uid('t'), title: 'Gateway onboarding acceleration', risk: 'Slow API onboarding delays modernization', proof: '21 → 4 days on a comparable Treasury program', node: api ? api.id : ''});
+  q.themes.push({id: uid('t'), title: 'Zero-disruption transition', risk: 'Operational disruption during transition-in', proof: 'Transitioned 3 programs with no Sev-1 incidents', node: ''});
+  q.reviews.push({id: uid('rv'), color: 'Pink', node: byNum('1.1').id || q.outline[1].id, finding: 'Weakness', comment: 'Program management section restates the PWS; no methods, tools or decision points. Evaluators will rate this Acceptable at best.', ts: now(), by: U('Morgan Shaw')});
+  log(q, 'Demo data loaded', 'Owners, drafts, staffing, themes and a Pink Team finding');
+  Store.save(); location.hash = '#/dashboard'; render(); toast('Demo loaded. Next: Documents → Upload sample Amendment 0001.', 'ok');
+}
+async function loadSampleAmendment(){ const r = await act('docs.ingest', {name: 'DES-27-R-0042_Amendment_0001.txt', text: sampleAmendmentText(), kind: 'Amendment', mode: 'full'}); if(r){ location.hash = '#/amendments'; toast(`Amendment 0001: ${r.amendment.changes.length} changes, ${r.amendment.actions.length} proposed updates`, 'ok'); } }
+
+/* =========================================================================
+   8. Boot
+   ========================================================================= */
+Store.load(); render();
+</script>
+</body>
+</html>
