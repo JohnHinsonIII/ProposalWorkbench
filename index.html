@@ -191,6 +191,16 @@ ins{background:var(--tealbg);color:var(--ink);text-decoration:none;border-radius
 .mbox h3{padding:20px 22px 0;margin:0;font-size:21px}
 .mbody{padding:10px 22px;overflow:auto}
 .mfoot{padding:14px 22px 18px;display:flex;justify-content:flex-end;gap:8px}
+/* PDF viewer */
+#pdfview{position:fixed;inset:0;z-index:260;background:rgba(10,14,20,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.pv-box{background:var(--bg);color:var(--ink);border-radius:16px;width:min(1120px,100%);height:min(92vh,1100px);height:min(92dvh,1100px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.pv-head{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pv-head h3{margin:0;font-size:18px}
+.pv-body{flex:1;min-height:0;display:flex;background:#525659}
+.pv-frame{flex:1;border:0;width:100%;height:100%;background:#525659}
+.pv-frame.pv-html{background:#fff}
+.pv-wait{margin:auto;color:#fff;font-weight:700;display:flex;gap:10px;align-items:center}
+@media (max-width:700px){ #pdfview{padding:0} .pv-box{border-radius:0;height:100%;width:100%} }
 /* Toasts (bottom center, ink) */
 #toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:8px;z-index:300;pointer-events:none}
 .toast{background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:10px;font-weight:700;font-size:14px;width:max-content;max-width:min(560px,calc(100vw - 32px));box-shadow:0 8px 24px rgba(0,0,0,.2);animation:tin .2s ease}
@@ -329,7 +339,7 @@ header .btn{white-space:nowrap}
 /* =========================================================================
    App info (edit for branding)
    ========================================================================= */
-const APP = {name: 'Proposal Workbench', version: '0.6.0', updated: 'December 2026', author: 'John H. Hinson III, PhD',
+const APP = {name: 'Proposal Workbench', version: '0.6.1', updated: 'December 2026', author: 'John H. Hinson III, PhD',
   repo: 'https://github.com/JohnHinsonIII/ProposalWorkbench', demo: 'https://johnhinsoniii.github.io/ProposalWorkbench/'};
 
 /* =========================================================================
@@ -1358,7 +1368,7 @@ const PAGE_GUIDE = [
   ['pricing','Pricing','Set indirect rates and option years, edit LCATs, and staff each task. The realism check compares the seniority claimed in drafts with the labor priced.'],
   ['reviews','Color Reviews','Add Pink, Red or Gold findings against outline sections. The section owner is notified.'],
   ['schedule','Schedule','Milestones back-planned from the due date. Edit key facts on the Dashboard if the date is wrong.'],
-  ['exports','Exports','Download any report as PDF, Word or Excel: status report, compliance matrix (submission or internal), proposal draft, gap report, amendments, review findings, pricing, Q&A log, or the full package.'],
+  ['exports','Exports','Preview any report as a PDF with View, or download it as PDF, Word or Excel: status report, compliance matrix (submission or internal), proposal draft, gap report, amendments, review findings, pricing, Q&A log, or the full package.'],
   ['notifications','Notifications','Emails created by assignments, amendments and review findings. The PHP build can send them.'],
   ['users','Users & Roles','Add people and set roles. The permission matrix shows what each role can do.'],
   ['data','Data & Migration','Export or import JSON backups, set words per page, and see the database schema and API actions.']
@@ -1415,6 +1425,7 @@ V.about = p => `${pageHead('About', 'What Proposal Workbench is and how it is bu
       <li>The PHP version adds sign-in, roles, server-side permission checks, file storage, an activity log and email notifications.</li>
       <li>No AI service is called. AI-assisted extraction and drafting are on the roadmap.</li></ul></div>
     <div class="card"><h2>What's new in ${esc(APP.version)}</h2><ul class="small">
+      <li>0.6.1: View button on the Exports page previews any report as a PDF before you download it.</li>
       <li>Sample proposal library with two fully loaded federal pursuits (FBS claims modernization at Red Team, OGI SOC and Zero Trust at Gold Team) plus training exercises.</li>
       <li>Outline places each PWS task under the technical subfactor it matches best.</li>
       <li>0.5: PDF, Word and Excel exports; light and dark themes; iPad and laptop layouts.</li></ul></div>
@@ -1446,7 +1457,7 @@ const TOUR_STEPS = [
   {route: 'themes', sel: 'main .card', title: 'Win themes', body: '<p>Tie each discriminator to a customer concern, a proof point and the section where it will be scored. Themes that only live in the executive summary are flagged.</p>'},
   {route: 'pricing', sel: '[data-tour="realism"]', title: 'Pricing realism', body: '<p>Labor is priced by task. This check warns when a draft promises senior expertise but the price uses mostly junior hours — a common realism finding.</p>'},
   {route: 'reviews', sel: 'main .grid', title: 'Color reviews', body: '<p>Pink, Red and Gold Team findings are recorded like an evaluator would: strengths, weaknesses, deficiencies and risks, each tied to a section.</p>'},
-  {route: 'exports', sel: '[data-tour="exports"]', title: 'Export anything', body: '<p>Download the status report, compliance matrix, proposal draft, gap report, amendments, reviews, pricing or Q&amp;A log as <b>PDF</b>, <b>Word</b> or <b>Excel</b>, or everything as one package.</p>'},
+  {route: 'exports', sel: '[data-tour="exports"]', title: 'Export anything', body: '<p><b>View</b> any report as a PDF right here, or download the status report, compliance matrix, proposal draft, gap report, amendments, reviews, pricing or Q&amp;A log as <b>PDF</b>, <b>Word</b> or <b>Excel</b>, or everything as one package.</p>'},
   {route: 'users', sel: '[data-tour="perms"]', title: 'Roles and permissions', body: '<p>Each role sees and edits different things. Use <b>Switch user</b> in the header to try the app as a Writer or Reviewer.</p>'},
   {route: 'help', sel: '[data-tour="tourbtn"]', title: "You're ready", body: '<p>That\'s the workflow. <b>Help</b> has a page-by-page guide, glossary and troubleshooting; <b>About</b> explains how the app is built. Restart this tour any time with the <b>Tour</b> button.</p>'}
 ];
@@ -1647,9 +1658,12 @@ async function buildPdf(rep){
   for(let i = 1; i <= n; i++){ doc.setPage(i); doc.setDrawColor(255, 216, 74); doc.setLineWidth(1); doc.line(M, H - 34, W - M, H - 34); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...SLATE); doc.text(foot, M, H - 22); doc.text(`Page ${i} of ${n}`, W - M, H - 22, {align: 'right'}); }
   return doc.output('blob');
 }
-function printReport(rep){
+function reportHtml(rep){
   const tbl = tb => tb.rows.length ? `<table><thead><tr>${tb.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r => `<tr>${tb.cols.map((_, i) => `<td>${esc(cellText(r[i])).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="s">None.</p>';
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(rep.title)}</title><style>@page{size:letter ${rep.landscape ? 'landscape' : 'portrait'};margin:0.6in}body{font:10.5pt/1.45 Manrope,Calibri,Arial,sans-serif;color:#101418}h1{font-size:20pt;margin:0}.sub{color:#5b6672;border-bottom:3pt solid #ffd84a;padding-bottom:6pt;margin-bottom:14pt}h2{font-size:14pt;margin:16pt 0 6pt}h3{font-size:12pt;margin:12pt 0 4pt}table{border-collapse:collapse;width:100%;font-size:8.5pt;margin:4pt 0 12pt}th{background:#101418;color:#fff;text-align:left;padding:4pt}td{border-bottom:0.5pt solid #e3e6ea;padding:4pt;vertical-align:top}tr{page-break-inside:avoid}thead{display:table-header-group}.s{color:#5b6672;font-style:italic}</style></head><body><h1>${esc(rep.title)}</h1><div class="sub">${esc(rep.subtitle)}</div>${rep.sections.filter(s => !s.xlsxOnly).map(s => `${s.h ? `<h${s.level === 1 ? 2 : 3}>${esc(s.h)}</h${s.level === 1 ? 2 : 3}>` : ''}${(s.p || []).map((t, i) => `<p class="${s.meta && i === 0 ? 's' : ''}">${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}${s.table ? tbl(s.table) : ''}`).join('')}</body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(rep.title)}</title><style>@page{size:letter ${rep.landscape ? 'landscape' : 'portrait'};margin:0.6in}body{font:10.5pt/1.45 Manrope,Calibri,Arial,sans-serif;color:#101418}h1{font-size:20pt;margin:0}.sub{color:#5b6672;border-bottom:3pt solid #ffd84a;padding-bottom:6pt;margin-bottom:14pt}h2{font-size:14pt;margin:16pt 0 6pt}h3{font-size:12pt;margin:12pt 0 4pt}table{border-collapse:collapse;width:100%;font-size:8.5pt;margin:4pt 0 12pt}th{background:#101418;color:#fff;text-align:left;padding:4pt}td{border-bottom:0.5pt solid #e3e6ea;padding:4pt;vertical-align:top}tr{page-break-inside:avoid}thead{display:table-header-group}.s{color:#5b6672;font-style:italic}</style></head><body><h1>${esc(rep.title)}</h1><div class="sub">${esc(rep.subtitle)}</div>${rep.sections.filter(s => !s.xlsxOnly).map(s => `${s.h ? `<h${s.level === 1 ? 2 : 3}>${esc(s.h)}</h${s.level === 1 ? 2 : 3}>` : ''}${(s.p || []).map((t, i) => `<p class="${s.meta && i === 0 ? 's' : ''}">${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}${s.table ? tbl(s.table) : ''}`).join('')}</body></html>`;
+}
+function printReport(rep){
+  const html = reportHtml(rep);
   const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
   f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
   setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); }, 400);
@@ -1748,6 +1762,35 @@ const REPORTS = [
     return {title: 'Proposal Package', subtitle: repMeta(p, 'full package'), landscape: true, sections: parts.flatMap(([pre, r]) => [{h: r.title, level: 1}, ...r.sections.map(s => ({...s, level: s.h ? 2 : s.level, sheet: s.sheet && !s.sheet.startsWith(pre) ? pre + ' - ' + s.sheet : s.sheet}))])};
   }}
 ];
+function closeViewer(){ const v = document.getElementById('pdfview'); if(v){ if(v._url) setTimeout(() => URL.revokeObjectURL(v._url), 1000); v.remove(); document.removeEventListener('keydown', viewerKey); } }
+function viewerKey(e){ if(e.key === 'Escape') closeViewer(); }
+async function viewReport(id){
+  const def = REPORTS.find(r => r.id === id); if(!def) return;
+  if(!P().baseline.length && !confirm('No solicitation is loaded yet, so this report will be mostly empty. View anyway?')) return;
+  const rep = def.build(P()), name = `${(P().facts.solNo || P().name).replace(/[^\w-]+/g, '_')}_${def.file}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  closeViewer();
+  const v = document.createElement('div'); v.id = 'pdfview'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', def.title + ' preview');
+  v.innerHTML = `<div class="pv-box"><div class="pv-head"><div><h3>${esc(def.title)}</h3><div class="small muted" id="pv-sub">Building PDF…</div></div><div class="row" id="pv-act"><button class="btn sm" onclick="closeViewer()">Close</button></div></div><div class="pv-body"><div class="pv-wait"><span class="spin"></span> Building preview…</div></div></div>`;
+  v.addEventListener('click', e => { if(e.target === v) closeViewer(); });
+  document.body.appendChild(v); document.addEventListener('keydown', viewerKey);
+  let blob = null; try { blob = await buildPdf(rep); } catch(e){ console.warn(e); }
+  if(!document.getElementById('pdfview')) return;   // closed while building
+  const body = v.querySelector('.pv-body'), actions = v.querySelector('#pv-act'), sub = v.querySelector('#pv-sub');
+  if(blob){
+    const url = URL.createObjectURL(blob); v._url = url;
+    sub.textContent = `${name} · ${(blob.size / 1024).toFixed(0)} KB`;
+    body.innerHTML = `<iframe class="pv-frame" src="${url}#view=FitH" title="${esc(def.title)} PDF preview"></iframe>`;
+    actions.innerHTML = `<a class="btn sm" href="${url}" target="_blank" rel="noopener">Open in new tab</a><button class="btn sm pri" id="pv-dl">Download PDF</button><button class="btn sm" onclick="closeViewer()">Close</button>`;
+    v.querySelector('#pv-dl').onclick = () => { download(name, blob, MIME.pdf); toast(def.title + ' downloaded as PDF', 'ok'); };
+  } else {
+    sub.textContent = 'Print preview (the PDF library could not load — you may be offline)';
+    body.innerHTML = `<iframe class="pv-frame pv-html" title="${esc(def.title)} preview"></iframe>`;
+    body.querySelector('iframe').srcdoc = reportHtml(rep);
+    actions.innerHTML = `<button class="btn sm pri" id="pv-print">Print / Save as PDF</button><button class="btn sm" onclick="closeViewer()">Close</button>`;
+    v.querySelector('#pv-print').onclick = () => body.querySelector('iframe').contentWindow.print();
+  }
+  try { await API.call('report.exported', {id, fmt: 'view'}); } catch(e){}
+}
 async function exportReport(id, fmt){
   const def = REPORTS.find(r => r.id === id); if(!def) return;
   if(!P().baseline.length && !confirm('No solicitation is loaded yet, so this report will be mostly empty. Export anyway?')) return;
@@ -1765,11 +1808,11 @@ async function exportReport(id, fmt){
   } catch(e){ toast('Export failed: ' + e.message, 'bad'); console.error(e); return; }
   try { await API.call('report.exported', {id, fmt}); } catch(e){}
 }
-const fmtButtons = (id, close) => ['pdf','docx','xlsx'].map(f => `<button class="btn sm ${f === 'pdf' ? 'pri' : ''}" onclick="${close ? 'closeModal();' : ''}exportReport('${id}','${f}')">${FMT[f]}</button>`).join('');
-V.exports = p => `${pageHead('Exports', 'Download reports for the current proposal as PDF, Word or Excel. Every file reflects your latest changes.')}
+const fmtButtons = (id, close) => `<button class="btn sm" onclick="${close ? 'closeModal();' : ''}viewReport('${id}')" title="Preview the PDF before downloading"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>View</button>` + ['pdf','docx','xlsx'].map(f => `<button class="btn sm ${f === 'pdf' ? 'pri' : ''}" onclick="${close ? 'closeModal();' : ''}exportReport('${id}','${f}')">${FMT[f]}</button>`).join('');
+V.exports = p => `${pageHead('Exports', 'View any report as a PDF, or download it as PDF, Word or Excel. Every file reflects your latest changes.')}
   ${p.baseline.length ? '' : emptyState('No solicitation loaded yet. Reports will be mostly empty until you load one.')}
   <div class="grid g3" data-tour="exports">${REPORTS.map(r => `<div class="card"><h2>${esc(r.title)}</h2><p class="small muted" style="min-height:3.6em">${esc(r.desc)}</p><div class="row">${fmtButtons(r.id)}</div></div>`).join('')}</div>
-  <p class="small muted">Word and Excel files are created in your browser and work offline. PDF uses a download library from the internet; offline, the print dialog opens instead (choose "Save as PDF").</p>`;
+  <p class="small muted"><b>View</b> opens the PDF in a preview window where you can download it or open it in a new tab. Word and Excel files are created in your browser and work offline. PDF uses a library from the internet; offline, View shows a print preview and PDF opens the print dialog (choose "Save as PDF").</p>`;
 
 /* =========================================================================
    7. Sample data (fictional agency)
