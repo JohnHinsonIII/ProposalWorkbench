@@ -241,7 +241,7 @@ pre.code{background:var(--panel);color:var(--ink);border:1px solid var(--line);p
 /* =========================================================================
    App info (edit for branding)
    ========================================================================= */
-const APP = {name: 'Proposal Workbench', version: '0.4.0', updated: 'December 2026', author: 'John H. Hinson III, PhD',
+const APP = {name: 'Proposal Workbench', version: '0.4.1', updated: 'December 2026', author: 'John H. Hinson III, PhD',
   repo: 'https://github.com/JohnHinsonIII/ProposalWorkbench', demo: 'https://johnhinsoniii.github.io/ProposalWorkbench/'};
 
 /* =========================================================================
@@ -536,7 +536,7 @@ function suggestLocations(p, overwriteEmptyOnly){
   p.reqs.forEach(pass);
 }
 
-/* ---------- Gap detectors (GovEagle list) ---------- */
+/* ---------- Gap detectors ---------- */
 const VAGUE = /\b(proven|best[- ]in[- ]class|world[- ]class|robust|seamless|cutting[- ]edge|industry[- ]leading|state[- ]of[- ]the[- ]art|unparalleled|extensive experience|highly qualified|comprehensive|innovative)\b/i;
 const GAPS = {
   G1: 'Restates the SOW/PWS without explaining execution', G2: 'Section M item with no outline home', G3: 'Claim without a provable proof point',
@@ -1110,7 +1110,7 @@ V.drafts = p => {
   const text = p.drafts[n.id] || ''; const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const counts = {}; all.forEach(g => counts[g.node] = (counts[g.node] || 0) + 1);
   const themes = p.themes.filter(t => t.node === n.id);
-  return `<h1>Drafts &amp; Gap Check</h1><p class="sub">Ten gap detectors (from GovEagle's common technical-volume failures) run on every save, not just at Red Team.</p>
+  return `<h1>Drafts &amp; Gap Check</h1><p class="sub">Nine gap detectors for common technical-volume failures run on every save, not just at Red Team.</p>
   <div class="split"><div class="card list" style="padding:8px;max-height:75vh;overflow:auto">${p.outline.map(o => `<a href="#/drafts?n=${o.id}" class="${o.id === n.id ? 'on' : ''}" style="padding-left:${10 + o.level * 14}px"><span>${esc(o.num)} ${esc(short(o.title, 34))}</span>${counts[o.id] ? `<span class="cnt bad">${counts[o.id]}</span>` : (p.drafts[o.id] || '').trim() ? '<span class="ok-t">●</span>' : ''}</a>`).join('')}</div>
   <div>
     <div class="card"><div class="row sb"><h2>${esc(n.num)} ${esc(n.title)}</h2><span class="small muted">${words} words · ~${(words / (+p.settings.wpp || 500)).toFixed(1)} of ${n.pages ?? '—'} pages · owner: ${esc(userName(n.owner) || '—')}</span></div>
@@ -1315,16 +1315,9 @@ V.about = p => `${pageHead('About', 'What Proposal Workbench is and how it is bu
       <li>New look based on the NexaBridge AI / Muster design system: Manrope type, ink-and-yellow palette, pill badges and a yellow tour spotlight.</li>
       <li>Light, dark and system themes, plus six color palettes (user menu → Appearance, or Help).</li>
       <li>User menu with Help, tour, About and Switch user; bottom-centered notifications.</li>
-      <li>Earlier in 0.3.0: guided tour, Help and About pages.</li></ul></div>
-    <div class="card"><h2>Built from these sources</h2><ul class="small">
-      <li><a href="https://www.goveagle.com/blog/technical-volume-common-gaps" target="_blank" rel="noopener">GovEagle — Technical Volume Common Gaps</a></li>
-      <li><a href="https://sas-gps.com/blog/proposal-writing-tips/what-is-a-proposal-compliance-matrix/" target="_blank" rel="noopener">SAS-GPS — Proposal Compliance Matrix</a></li>
-      <li><a href="https://acqnotes.com/acqnote/tasks/proposal-compliance-matrix" target="_blank" rel="noopener">AcqNotes — Proposal Compliance Matrix</a></li>
-      <li><a href="https://contragenix.com/proposal-compliance-matrix-explained/" target="_blank" rel="noopener">Contragenix — Compliance Matrix Explained</a></li>
-      <li><a href="https://info.deltek.com/Creating-Winning-GovCon-Proposals" target="_blank" rel="noopener">Deltek — Creating Winning GovCon Proposals</a></li>
-      <li><a href="https://info.deltek.com/Govt-Proposal-Pricing-101" target="_blank" rel="noopener">Deltek — Government Proposal Pricing 101</a></li>
-      <li><a href="https://www.responsive.io/solutions/proposal-software" target="_blank" rel="noopener">Responsive</a> and <a href="https://proposalbuild.com/" target="_blank" rel="noopener">ProposalBuild</a> (product patterns)</li></ul>
-      <p class="small muted">The sample solicitation is fictional.</p></div>
+      <li>Earlier in 0.3.0: guided tour, Help and About pages.</li>
+      <li>0.4.1: About page simplified.</li></ul></div>
+    <div class="card"><h2>Sample data</h2><p class="small">The sample solicitation (DES-27-R-0042) and amendment are fictional and exist only to demonstrate the workflow.</p></div>
   </div>`;
 
 /* =========================================================================
