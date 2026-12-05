@@ -51,7 +51,7 @@ const ACTION_PERM = [
   'qa.save'=>'qa','qa.delete'=>'qa','themes.save'=>'themes','themes.delete'=>'themes',
   'pricing.rates'=>'price','pricing.lcat'=>'price','pricing.lcatDelete'=>'price','pricing.staff'=>'price','pricing.staffDelete'=>'price',
   'reviews.save'=>'review','reviews.delete'=>'review',
-  'settings.update'=>'*','mail.markSent'=>'*','matrix.exported'=>'*',
+  'settings.update'=>'*','mail.markSent'=>'*','matrix.exported'=>'*','report.exported'=>'*',
 ];
 
 const SCHEMA_SQL = <<<'SQL'
@@ -312,7 +312,7 @@ $HTML = <<<'HTML'
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Proposal Workbench</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -334,12 +334,18 @@ $HTML = <<<'HTML'
 /* Theme: NexaBridge / Muster design system (Manrope, ink + signal yellow, light & dark, palettes) */
 :root{
   color-scheme:light dark;
-  --bg:light-dark(#ffffff,#101418); --panel:light-dark(#f6f7f9,#171c22); --ink:light-dark(#101418,#eef1f4);
-  --slate:light-dark(#5b6672,#9aa5b1); --line:light-dark(#e3e6ea,#2a313a); --yel:#ffd84a;
+  /* light-theme surface + accent tokens (overridden by [data-light]) */
+  --l-bg:#ffffff; --l-panel:#f6f7f9; --l-ink:#101418; --l-slate:#5b6672; --l-line:#e3e6ea; --l-pri:#101418; --l-on-pri:#ffffff; --l-hero:#ffd84a; --l-on-hero:#101418;
+  /* dark-theme surface + accent tokens (overridden by [data-dark]) */
+  --d-bg:#101418; --d-panel:#171c22; --d-ink:#eef1f4; --d-slate:#9aa5b1; --d-line:#2a313a; --d-pri:#eef1f4; --d-on-pri:#101418; --d-hero:#ffd84a; --d-on-hero:#101418;
+  --bg:light-dark(var(--l-bg),var(--d-bg)); --panel:light-dark(var(--l-panel),var(--d-panel)); --ink:light-dark(var(--l-ink),var(--d-ink));
+  --slate:light-dark(var(--l-slate),var(--d-slate)); --line:light-dark(var(--l-line),var(--d-line));
+  --pri:light-dark(var(--l-pri),var(--d-pri)); --on-pri:light-dark(var(--l-on-pri),var(--d-on-pri));
+  --hero:light-dark(var(--l-hero),var(--d-hero)); --on-hero:light-dark(var(--l-on-hero),var(--d-on-hero));
+  --yel:#ffd84a;
   --red:light-dark(#d93a3f,#ff6b6f); --amb:light-dark(#c98500,#f5b83d); --teal:light-dark(#0f8f80,#3fd0bd);
   --blue:light-dark(#3557d4,#7f9cff); --grey:light-dark(#8a939c,#6d7782);
   --redbg:light-dark(#fde8e8,#3a1d20); --ambbg:light-dark(#fff3d6,#3a2f14); --tealbg:light-dark(#dcf5f1,#123631); --bluebg:light-dark(#e6ebff,#1d2546);
-  --pri:light-dark(#101418,#eef1f4); --on-pri:light-dark(#ffffff,#101418); --hero:#ffd84a; --on-hero:#101418;
   /* aliases used by the app markup */
   --card:var(--bg); --text:var(--ink); --muted:var(--slate); --chip:var(--panel);
   --accent:var(--pri); --accent2:var(--panel);
@@ -347,11 +353,20 @@ $HTML = <<<'HTML'
 }
 :root[data-theme="light"]{color-scheme:light}
 :root[data-theme="dark"]{color-scheme:dark}
-:root[data-palette="ocean"]{--pri:light-dark(#1d4ed8,#8ab4ff);--on-pri:light-dark(#ffffff,#0b1530);--hero:light-dark(#d6e5ff,#1c3157);--on-hero:light-dark(#0b1530,#eaf1ff)}
-:root[data-palette="forest"]{--pri:light-dark(#15803d,#6ee7a0);--on-pri:light-dark(#ffffff,#052e16);--hero:light-dark(#d3f3df,#163d27);--on-hero:light-dark(#052e16,#e3fbe9)}
-:root[data-palette="plum"]{--pri:light-dark(#6d28d9,#c4b5fd);--on-pri:light-dark(#ffffff,#1e0b3d);--hero:light-dark(#e9e1ff,#2e1f52);--on-hero:light-dark(#1e0b3d,#f1ecff)}
-:root[data-palette="sunrise"]{--pri:light-dark(#c2410c,#fdba74);--on-pri:light-dark(#ffffff,#2a1204);--hero:light-dark(#ffe4cf,#4a2410);--on-hero:light-dark(#2a1204,#fff1e6)}
-:root[data-palette="slate"]{--pri:light-dark(#334155,#cbd5e1);--on-pri:light-dark(#ffffff,#0f172a);--hero:light-dark(#e2e8f0,#273449);--on-hero:light-dark(#0f172a,#f1f5f9)}
+/* Light themes */
+:root[data-light="paper"]{--l-bg:#fffdf8;--l-panel:#f6f2e9;--l-line:#e8e1d3;--l-ink:#2b2620;--l-slate:#6f665a;--l-pri:#2b2620;--l-on-pri:#fffdf8;--l-hero:#f2c14e;--l-on-hero:#2b2620}
+:root[data-light="ocean"]{--l-panel:#f3f6fb;--l-line:#dfe6f0;--l-pri:#1d4ed8;--l-on-pri:#ffffff;--l-hero:#d6e5ff;--l-on-hero:#0b1530}
+:root[data-light="forest"]{--l-panel:#f3f8f4;--l-line:#dde8e0;--l-pri:#15803d;--l-on-pri:#ffffff;--l-hero:#d3f3df;--l-on-hero:#052e16}
+:root[data-light="plum"]{--l-panel:#f7f5fc;--l-line:#e6e1f2;--l-pri:#6d28d9;--l-on-pri:#ffffff;--l-hero:#e9e1ff;--l-on-hero:#1e0b3d}
+:root[data-light="sunrise"]{--l-panel:#fbf6f2;--l-line:#efe3da;--l-pri:#c2410c;--l-on-pri:#ffffff;--l-hero:#ffe4cf;--l-on-hero:#2a1204}
+:root[data-light="slate"]{--l-panel:#f4f6f9;--l-line:#e2e8f0;--l-pri:#334155;--l-on-pri:#ffffff;--l-hero:#e2e8f0;--l-on-hero:#0f172a}
+/* Dark themes */
+:root[data-dark="graphite"]{--d-bg:#18181b;--d-panel:#232327;--d-line:#34343a;--d-ink:#f4f4f5;--d-slate:#a1a1aa;--d-pri:#f4f4f5;--d-on-pri:#18181b}
+:root[data-dark="ocean"]{--d-bg:#0b1220;--d-panel:#111a2e;--d-line:#24314d;--d-ink:#e8eefc;--d-slate:#9fb0cf;--d-pri:#8ab4ff;--d-on-pri:#0b1530;--d-hero:#1c3157;--d-on-hero:#eaf1ff}
+:root[data-dark="forest"]{--d-bg:#0b1510;--d-panel:#12201a;--d-line:#22352b;--d-ink:#e6f4ec;--d-slate:#9db8a8;--d-pri:#6ee7a0;--d-on-pri:#052e16;--d-hero:#163d27;--d-on-hero:#e3fbe9}
+:root[data-dark="plum"]{--d-bg:#130d1f;--d-panel:#1c142c;--d-line:#31264a;--d-ink:#f1ecff;--d-slate:#b3a8cf;--d-pri:#c4b5fd;--d-on-pri:#1e0b3d;--d-hero:#2e1f52;--d-on-hero:#f1ecff}
+:root[data-dark="ember"]{--d-bg:#160e0a;--d-panel:#221510;--d-line:#3a271d;--d-ink:#fff1e6;--d-slate:#c7a995;--d-pri:#fdba74;--d-on-pri:#2a1204;--d-hero:#4a2410;--d-on-hero:#fff1e6}
+:root[data-dark="oled"]{--d-bg:#000000;--d-panel:#0d0d0f;--d-line:#26262b;--d-ink:#f5f5f7;--d-slate:#a0a0a8;--d-pri:#ffd84a;--d-on-pri:#000000;--d-hero:#ffd84a;--d-on-hero:#000000}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
@@ -472,6 +487,9 @@ ins{background:var(--tealbg);color:var(--ink);text-decoration:none;border-radius
 .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
 .list a{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border-radius:8px;text-decoration:none;color:var(--slate);font-size:13.5px;font-weight:700}
 .list a.on{background:var(--pri);color:var(--on-pri)}
+.list a>span:first-child{min-width:0}
+.list .cnt{flex:0 0 auto;border-radius:99px;padding:0 7px;font-size:11.5px;font-weight:800;line-height:1.6}
+.list .ok-t{flex:0 0 auto}
 .list a:hover:not(.on){background:var(--panel);color:var(--ink)}
 .ms{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .ms .d{width:120px;font-weight:800}
@@ -526,19 +544,89 @@ pre.code{background:var(--panel);color:var(--ink);border:1px solid var(--line);p
 .steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:10px}
 .steps li{counter-increment:s;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .steps li:before{content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--pri);color:var(--on-pri);display:grid;place-items:center;font-weight:800;font-size:13px}
-@media(max-width:980px){.help-hero{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){
-  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
-  header{padding:10px 12px;gap:8px}
-  .brand small{display:none}
-  nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px;overflow-x:auto}
-  nav .grp,nav .foot{display:none}
-  nav a{white-space:nowrap;padding:8px 10px;flex:0 0 auto}
-  main{padding:16px 14px 40px}
-  .split{grid-template-columns:minmax(0,1fr)}
-  .help dl{grid-template-columns:1fr}
-  #tour-pop{left:16px !important;right:16px;width:auto;top:auto !important;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
-  #userNm{display:none}
+/* =========================================================================
+   Responsive layout — phones, iPads (portrait & landscape) and laptops.
+   Page grids respond to the width of <main> (container queries), so they adapt
+   whether or not the sidebar is showing.
+   ========================================================================= */
+main{container-type:inline-size;container-name:main}
+.app{height:100vh;height:100dvh}
+.authwrap{min-height:100vh;min-height:100dvh}
+.g2,.g3{grid-template-columns:minmax(0,1fr)}
+.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.split{grid-template-columns:minmax(0,1fr)}
+.help-hero{grid-template-columns:minmax(0,1fr)}
+.narrow-only{display:none}
+@container main (min-width:560px){ .tiles{grid-template-columns:repeat(4,minmax(0,1fr))} .g3{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@container main (min-width:720px){ .g2{grid-template-columns:repeat(2,minmax(0,1fr))} .help-hero{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)} }
+@container main (min-width:760px){ .split{grid-template-columns:250px minmax(0,1fr)} }
+@container main (min-width:980px){ .tiles{grid-template-columns:repeat(7,minmax(0,1fr))} .g3{grid-template-columns:repeat(3,minmax(0,1fr))} .split{grid-template-columns:280px minmax(0,1fr)} }
+@container main (min-width:1280px){ .g2{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@container main (max-width:759px){
+  .narrow-only{display:block;width:100%;margin:0 0 12px}
+  .split>.list{display:none}
+  .tree .n.l1{padding-left:16px}.tree .n.l2{padding-left:28px}
+  .help dl{grid-template-columns:minmax(0,1fr)}
+}
+/* Wide tables scroll inside their frame; the first column stays visible */
+.tw table.wide{min-width:1120px}
+.tw table.mid{min-width:720px}
+.tw table.wide th:first-child,.tw table.wide td:first-child{position:sticky;left:0;background:var(--bg);z-index:2;box-shadow:1px 0 0 var(--line)}
+.tw table.wide th:first-child{z-index:3}
+.tw{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+/* Outline rows wrap their controls instead of overflowing */
+.tree .n{flex-wrap:wrap;row-gap:6px}
+.tree .n>input:first-of-type{flex:1 1 200px}
+/* Header */
+.navbtn{display:none}
+.brand{flex:0 0 auto}
+header .btn{white-space:nowrap}
+.navbtn svg{width:20px;height:20px}
+.scrim{display:none}
+@media (max-width:1279px){ .brand small{display:none} }
+@media (max-width:1100px){ #userNm{display:none} header select{max-width:220px} header .lbl{display:none} }
+/* Laptops and iPad landscape: slimmer sidebar */
+@media (min-width:1024px) and (max-width:1279px){ .app{grid-template-columns:208px minmax(0,1fr)} nav{padding:10px 8px} nav a{padding:8px 10px} }
+/* iPad portrait and phones: sidebar becomes a slide-out drawer */
+@media (max-width:1023px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  header{flex-wrap:nowrap;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+  header .sp{flex:1 1 0}
+  header select{min-width:0;flex:0 1 220px}
+  .navbtn{display:inline-flex}
+  nav{position:fixed;top:0;left:0;bottom:0;width:min(300px,86vw);z-index:180;transform:translateX(-102%);transition:transform .25s ease,box-shadow .25s;box-shadow:none;border-right:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(14px + env(safe-area-inset-bottom,0px));flex-direction:column;overflow-y:auto}
+  body.nav-open nav{transform:none;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+  body.nav-open .scrim{display:block;position:fixed;inset:0;background:rgba(10,14,20,.45);z-index:170}
+  nav .grp,nav .foot{display:block}
+  nav a{white-space:normal;flex:none}
+  main{padding:18px max(2.5vw,14px) calc(40px + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:700px){
+  header .btn[data-tour="tourbtn"],header a.btn[href="#/help"]{display:none}
+  header{gap:8px}
+  .brand{font-size:17px;gap:8px}
+  .brand svg{width:26px;height:26px}
+  header select{flex-basis:160px}
+  .mbox{max-height:92dvh}
+  #modal{align-items:flex-end;padding:0}
+  #modal .mbox{border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+}
+@media (max-width:420px){ .brand-name{display:none} }
+/* Touch devices (iPad, phones): larger targets; 16px inputs stop iOS zooming */
+@media (pointer:coarse){
+  .btn{min-height:44px}
+  .btn.sm{min-height:38px;padding:6px 11px}
+  nav a{padding:11px 12px}
+  .list a{padding:11px 12px}
+  input,select,textarea{min-height:44px;font-size:16px}
+  td input,td select,.tree .n input,.tree .n select{min-height:40px;font-size:16px}
+  input[type=checkbox]{width:22px;height:22px}
+  .seg button{padding:10px 6px}
+  .swb span{width:28px;height:28px}
+  .help summary{padding:13px 14px}
+}
+@media (prefers-reduced-motion:reduce){ nav{transition:none} }
+@media (max-width:760px){ #tour-pop{left:16px !important;right:16px;width:auto;top:auto !important;bottom:calc(16px + env(safe-area-inset-bottom,0px))} }
 }
 </style>
 </head>
@@ -551,29 +639,40 @@ pre.code{background:var(--panel);color:var(--ink);border:1px solid var(--line);p
 /* =========================================================================
    App info (edit for branding)
    ========================================================================= */
-const APP = {name: 'Proposal Workbench', version: '0.4.1', updated: 'December 2026', author: 'John H. Hinson III, PhD',
+const APP = {name: 'Proposal Workbench', version: '0.5.0', updated: 'December 2026', author: 'John H. Hinson III, PhD',
   repo: 'https://github.com/JohnHinsonIII/ProposalWorkbench', demo: 'https://johnhinsoniii.github.io/ProposalWorkbench/'};
 
 /* =========================================================================
    Brand & appearance (NexaBridge / Muster theme: light, dark, palettes)
    ========================================================================= */
 const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#101418"/><rect x="8" y="6" width="13" height="18" rx="2" fill="#ffd84a"/><rect x="11" y="10" width="7" height="2" rx="1" fill="#101418"/><rect x="11" y="14" width="7" height="2" rx="1" fill="#101418"/><rect x="11" y="18" width="4" height="2" rx="1" fill="#101418"/><path d="M17 23l3 3 6-7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const PALETTES = [['classic','Classic','#101418','#ffd84a'],['ocean','Ocean','#1d4ed8','#d6e5ff'],['forest','Forest','#15803d','#d3f3df'],['plum','Plum','#6d28d9','#e9e1ff'],['sunrise','Sunrise','#c2410c','#ffe4cf'],['slate','Slate','#334155','#e2e8f0']];
+const LIGHT_THEMES = [['classic','Classic','#ffffff','#101418','#ffd84a'],['paper','Paper','#fffdf8','#2b2620','#f2c14e'],['ocean','Ocean','#ffffff','#1d4ed8','#d6e5ff'],['forest','Forest','#ffffff','#15803d','#d3f3df'],['plum','Plum','#ffffff','#6d28d9','#e9e1ff'],['sunrise','Sunrise','#ffffff','#c2410c','#ffe4cf'],['slate','Slate','#ffffff','#334155','#e2e8f0']];
+const DARK_THEMES = [['midnight','Midnight','#101418','#eef1f4','#ffd84a'],['graphite','Graphite','#18181b','#f4f4f5','#ffd84a'],['ocean','Ocean night','#0b1220','#8ab4ff','#1c3157'],['forest','Forest night','#0b1510','#6ee7a0','#163d27'],['plum','Plum night','#130d1f','#c4b5fd','#2e1f52'],['ember','Ember','#160e0a','#fdba74','#4a2410'],['oled','True black','#000000','#ffd84a','#ffd84a']];
 const Appearance = {
   get(k, d){ try { return localStorage.getItem('pw_' + k) || d; } catch(e){ return d; } },
   set(k, v){ try { localStorage.setItem('pw_' + k, v); } catch(e){} this.apply(); },
+  migrate(){ // v0.4 stored 'theme' + 'palette'
+    try { const old = localStorage.getItem('pw_palette'); if(old && !localStorage.getItem('pw_light')){ localStorage.setItem('pw_light', old); localStorage.setItem('pw_dark', ({classic: 'midnight', sunrise: 'ember', slate: 'graphite'})[old] || old); }
+      const t = localStorage.getItem('pw_theme'); if(t && !localStorage.getItem('pw_mode')) localStorage.setItem('pw_mode', t); } catch(e){}
+  },
   apply(){
-    const r = document.documentElement, t = this.get('theme', 'system'), p = this.get('palette', 'classic');
-    if(t === 'system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
-    if(p === 'classic') r.removeAttribute('data-palette'); else r.setAttribute('data-palette', p);
+    const r = document.documentElement, m = this.get('mode', 'system'), l = this.get('light', 'classic'), d = this.get('dark', 'midnight');
+    if(m === 'system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', m);
+    if(l === 'classic') r.removeAttribute('data-light'); else r.setAttribute('data-light', l);
+    if(d === 'midnight') r.removeAttribute('data-dark'); else r.setAttribute('data-dark', d);
   },
   controls(){
-    const t = this.get('theme', 'system'), p = this.get('palette', 'classic');
-    return `<div class="flabel">Theme</div><div class="seg">${[['light','Light'],['dark','Dark'],['system','System']].map(([k, l]) => `<button class="${t === k ? 'on' : ''}" onclick="Appearance.set('theme','${k}');render()">${l}</button>`).join('')}</div>
-      <div class="flabel">Color palette</div><div class="sw">${PALETTES.map(([k, l, a, b]) => `<button class="swb ${p === k ? 'on' : ''}" title="${l}" aria-label="${l} palette" onclick="Appearance.set('palette','${k}');render()"><span style="background:linear-gradient(135deg,${a} 50%,${b} 50%)"></span></button>`).join('')}</div>`;
+    const m = this.get('mode', 'system'), l = this.get('light', 'classic'), d = this.get('dark', 'midnight');
+    const sw = (list, key, cur) => `<div class="sw">${list.map(([k, name, bg, pri, hero]) => `<button class="swb ${cur === k ? 'on' : ''}" title="${name}" aria-label="${name}" aria-pressed="${cur === k}" onclick="Appearance.set('${key}','${k}');${key === 'light' ? "Appearance.get('mode','system')==='dark'&&Appearance.set('mode','light');" : "Appearance.get('mode','system')==='light'&&Appearance.set('mode','dark');"}render()"><span style="background:conic-gradient(${pri} 0 33%,${hero} 0 66%,${bg} 0);"></span></button>`).join('')}</div><div class="small muted" style="margin:4px 0 10px">${esc((list.find(x => x[0] === cur) || list[0])[1])}</div>`;
+    return `<div class="flabel">Mode</div><div class="seg">${[['light','Light'],['dark','Dark'],['system','System']].map(([k, lb]) => `<button class="${m === k ? 'on' : ''}" onclick="Appearance.set('mode','${k}');render()">${lb}</button>`).join('')}</div>
+      <div class="flabel">Light theme</div>${sw(LIGHT_THEMES, 'light', l)}
+      <div class="flabel">Dark theme</div>${sw(DARK_THEMES, 'dark', d)}`;
   }
 };
-Appearance.apply();
+Appearance.migrate(); Appearance.apply();
+function toggleNav(open){ document.body.classList.toggle('nav-open', open === undefined ? !document.body.classList.contains('nav-open') : open); }
+window.addEventListener('hashchange', () => { if(!(window.Tour && Tour.on)) document.body.classList.remove('nav-open'); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') document.body.classList.remove('nav-open'); });
 function toggleMenu(e){ e.stopPropagation(); const m = document.getElementById('umenu'); if(m) m.hidden = !m.hidden; }
 document.addEventListener('click', e => { const m = document.getElementById('umenu'); if(m && !m.hidden && !m.contains(e.target)) m.hidden = true; });
 
@@ -603,7 +702,8 @@ const CDN = {
   pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   pdfWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
   mammoth: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
-  xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+  jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  autotable: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'
 };
 
 /* =========================================================================
@@ -1111,6 +1211,7 @@ const Handlers = {
   'settings.update': s => { Object.assign(P().settings, s); },
   'project.touch': () => { need('ingest'); },
   'matrix.exported': ({kind}) => { log(P(), 'Matrix exported', kind); },
+  'report.exported': ({id, fmt}) => { log(P(), 'Report exported', `${id} (${fmt})`); },
   'mail.markSent': ({id}) => { const m = P().mail.find(x => x.id === id); if(m) m.status = 'Sent (simulated)'; },
   'data.import': ({json}) => { need('manageUsers'); const d = JSON.parse(json); if(d.projects && d.users){ Store.data = {...d, currentUserId: d.users.find(u => u.id === D().currentUserId) ? D().currentUserId : d.users[0].id}; } else if(d.docs && d.reqs){ d.id = uid('p'); D().projects.push(d); D().currentProjectId = d.id; } else throw new Error('Unrecognized file.'); },
   'data.reset': () => { need('manageUsers'); const u = me().name; Store.data = seed(); Store.data.currentUserId = (Store.data.users.find(x => x.name === u) || Store.data.users[0]).id; }
@@ -1154,7 +1255,7 @@ function closeModal(){ $('#modal').classList.remove('open'); $('#modal').innerHT
 const NAV = [
   ['Workspace'], ['dashboard','Dashboard'], ['documents','Documents'], ['shred','Shred Review'], ['matrix','Compliance Matrix'], ['amendments','Amendments & Q&A'],
   ['Write'], ['outline','Outline'], ['drafts','Drafts & Gap Check'], ['themes','Win Themes'], ['pricing','Pricing'],
-  ['Review & manage'], ['reviews','Color Reviews'], ['schedule','Schedule'], ['notifications','Notifications'], ['users','Users & Roles'], ['data','Data & Migration'],
+  ['Review & manage'], ['reviews','Color Reviews'], ['exports','Exports'], ['schedule','Schedule'], ['notifications','Notifications'], ['users','Users & Roles'], ['data','Data & Migration'],
   ['Support'], ['help','Help'], ['about','About']
 ];
 const pageHead = (title, sub = '', actions = '') => `<div class="row sb"><div><h1>${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${actions ? `<div class="row">${actions}</div>` : ''}</div>`;
@@ -1171,9 +1272,10 @@ function render(){
   const view = V[r] || V.dashboard;
   root.innerHTML = `<div class="app">
     <header>
-      <div class="brand">${LOGO}Proposal Workbench<small>${window.SERVER_MODE ? 'Proposal management' : 'Proposal management · POC'}</small></div>
+      <button class="btn navbtn" onclick="toggleNav()" aria-label="Open menu" aria-controls="sidenav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="brand">${LOGO}<span class="brand-name">Proposal Workbench</span><small>${window.SERVER_MODE ? 'Proposal management' : 'Proposal management · POC'}</small></div>
       <select data-tour="switcher" onchange="act('projects.select',{id:this.value})" title="Proposal">${D().projects.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-      ${can('manageProjects') ? `<button class="btn sm" onclick="newProject()">+ Proposal</button>` : ''}
+      ${can('manageProjects') ? `<button class="btn sm" onclick="newProject()" title="New proposal" aria-label="New proposal" style="white-space:nowrap">+<span class="lbl"> Proposal</span></button>` : ''}
       <div class="sp"></div>
       <button class="btn sm" data-tour="tourbtn" onclick="Tour.start()" title="Guided tour">Tour</button>
       <a class="btn sm" href="#/help" title="Help">Help</a>
@@ -1183,7 +1285,8 @@ function render(){
           <div class="tp">${Appearance.controls()}</div>
           <button onclick="act('auth.logout')">${window.SERVER_MODE && !Store.demo ? 'Sign out' : 'Switch user'}</button></div></div>
     </header>
-    <nav data-tour="nav">${NAV.map(n => n.length === 1 ? `<div class="grp">${n[0]}</div>` : (() => { const c = cnt[n[0]]; const cv = c && typeof c === 'object' ? `<span class="cnt bad">${c.v}</span>` : (c ? `<span class="cnt">${c}</span>` : ''); return `<a href="#/${n[0]}" class="${r === n[0] ? 'on' : ''}">${n[1]}${cv}</a>`; })()).join('')}<div class="foot">${esc(APP.name)} v${esc(APP.version)}</div></nav>
+    <div class="scrim" onclick="toggleNav(false)"></div>
+    <nav id="sidenav" data-tour="nav">${NAV.map(n => n.length === 1 ? `<div class="grp">${n[0]}</div>` : (() => { const c = cnt[n[0]]; const cv = c && typeof c === 'object' ? `<span class="cnt bad">${c.v}</span>` : (c ? `<span class="cnt">${c}</span>` : ''); return `<a href="#/${n[0]}" class="${r === n[0] ? 'on' : ''}">${n[1]}${cv}</a>`; })()).join('')}<div class="foot">${esc(APP.name)} v${esc(APP.version)}</div></nav>
     <main id="main">${view(p)}</main>
   </div>`;
   if(V[r + '_after']) V[r + '_after'](p);
@@ -1268,7 +1371,7 @@ V.documents = p => {
       <div class="small muted" style="margin-top:6px">Base RFP first, then attachments (e.g. a separate PWS), then amendments in order.</div><div id="dstatus" class="small" style="margin-top:8px"></div></div>
     <div class="row" style="margin-top:12px"><span class="small muted">No RFP handy?</span><button class="btn sm" onclick="loadDemo()">Load sample RFP + demo data</button><button class="btn sm" onclick="loadSampleAmendment()" ${hasBase ? '' : 'disabled'}>Upload sample Amendment 0001</button></div>
   </div>` : `<div class="card muted">Your role can view documents but not upload them.</div>`}
-  <div class="card"><h2>Package (${p.docs.length})</h2>${p.docs.length ? `<div class="tw"><table><tr><th>Name</th><th>Type</th><th>Version</th><th>Size</th><th>Uploaded</th><th></th></tr>
+  <div class="card"><h2>Package (${p.docs.length})</h2>${p.docs.length ? `<div class="tw"><table class="mid"><tr><th>Name</th><th>Type</th><th>Version</th><th>Size</th><th>Uploaded</th><th></th></tr>
     ${p.docs.map(d => `<tr><td>${esc(d.name)}</td><td><span class="chip">${esc(d.kind)}</span></td><td>${esc(d.ver)}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td class="small">${fmtDT(d.uploadedAt)}<br><span class="muted">${esc(userName(d.by))}</span></td><td><button class="btn sm" onclick="viewDoc('${d.id}')">View text</button> ${can('ingest') ? `<button class="btn sm danger" onclick="if(confirm('Remove this document record? Extracted requirements stay.'))act('docs.delete',{id:'${d.id}'})">Remove</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nothing uploaded yet.</p>'}</div>`;
 };
 V.documents_after = () => {
@@ -1350,7 +1453,7 @@ V.matrix = p => {
     <label class="small"><input type="checkbox" ${MF.retired ? 'checked' : ''} onchange="MF.retired=this.checked;render()"> show retired</label>
     ${can('editMatrix') ? `<button class="btn sm" onclick="act('reqs.relink',{},'Links rebuilt')">Rebuild L/M/PWS links</button>` : ''}
     <span class="small muted">${rows.length} shown</span></div></div>
-  <div class="tw" data-tour="matrix"><table><tr><th>ID</th><th>Source</th><th style="min-width:300px">Requirement</th><th>L</th><th>M</th><th>PWS</th><th style="min-width:110px">Location</th><th style="min-width:130px">Owner</th><th style="min-width:120px">Status</th><th style="min-width:150px">Evidence / proof point</th><th style="min-width:130px">Internal notes</th></tr>
+  <div class="tw" data-tour="matrix"><table class="wide"><tr><th>ID</th><th>Source</th><th style="min-width:300px">Requirement</th><th>L</th><th>M</th><th>PWS</th><th style="min-width:110px">Location</th><th style="min-width:130px">Owner</th><th style="min-width:120px">Status</th><th style="min-width:150px">Evidence / proof point</th><th style="min-width:130px">Internal notes</th></tr>
   ${rows.map(r => { const ed = canEditRow(r); const dis = ed ? '' : 'disabled'; return `<tr style="${r.active ? '' : 'opacity:.5'}">
     <td><b>${reqLabel(p, r.id)}</b>${r.history.length ? `<br><a href="#" class="small" onclick="showHistory('${r.id}');return false">${esc(r.ver)} ⟲</a>` : ''}</td>
     <td><span class="chip ${r.section}">${esc(r.section)}</span><div class="small muted">${esc(r.paraRef)}</div></td>
@@ -1364,23 +1467,9 @@ V.matrix = p => {
   </table></div><datalist id="locs">${locs.map(l => `<option value="${esc(l)}">`).join('')}</datalist>`;
 };
 function showHistory(id){ const p = P(), r = p.reqs.find(x => x.id === id); modal(reqLabel(p, id) + ' history', r.history.map(h => `<div class="para"><b>${esc(h.ver)}</b> · ${esc(h.change)} <span class="muted small">${fmtDT(h.ts)}</span>${h.old && h.new ? `<div style="margin-top:6px">${wordDiff(h.old, h.new)}</div>` : h.old ? `<div><del>${esc(h.old)}</del></div>` : ''}</div>`).join('') || 'No changes.'); }
-async function exportMatrix(kind){
-  const p = P(); const sub = kind === 'submission';
-  const rows = p.reqs.filter(r => r.active).map(r => {
-    const o = {'Req ID': reqLabel(p, r.id), 'Solicitation ref': r.paraRef, 'Section': r.section, 'Requirement': r.text, 'Section L': reqLabel(p, r.lRef) || (r.section === 'L' ? r.paraRef : ''), 'Section M': reqLabel(p, r.mRef) || (r.section === 'M' ? r.paraRef : ''), 'PWS': reqLabel(p, r.pwsRef) || (['C','PWS'].includes(r.section) ? r.paraRef : ''), 'Proposal location': r.location};
-    if(sub){ const n = p.outline.find(x => x.num === r.location); if(n) o['Proposal location'] = `${r.location} ${n.title}`; return o; }
-    return Object.assign(o, {'Type': r.type, 'Disqualifier': r.disq ? 'Yes' : '', 'Owner': userName(r.owner), 'Status': r.status, 'Evidence': r.evidence, 'Internal notes': r.notes, 'Version': r.ver});
-  });
-  const fname = `${(p.facts.solNo || p.name).replace(/[^\w-]+/g, '_')}_${sub ? 'Compliance_Matrix' : 'Matrix_INTERNAL'}`;
-  try {
-    await loadScript(CDN.xlsx);
-    const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = Object.keys(rows[0] || {}).map(k => ({wch: k === 'Requirement' ? 70 : 16}));
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sub ? 'Compliance Matrix' : 'Internal Matrix'); XLSX.writeFile(wb, fname + '.xlsx');
-  } catch(e){
-    const keys = Object.keys(rows[0] || {}); const csv = [keys.join(','), ...rows.map(r => keys.map(k => '"' + String(r[k] ?? '').replace(/"/g, '""') + '"').join(','))].join('\n');
-    download(fname + '.csv', csv, 'text/csv'); toast('Excel library unavailable — exported CSV instead.');
-  }
-  try { await API.call('matrix.exported', {kind}); } catch(e){}
+function exportMatrix(kind){
+  const id = kind === 'submission' ? 'matrix-sub' : 'matrix-int';
+  modal(kind === 'submission' ? 'Export submission matrix' : 'Export internal matrix', `<p>Choose a format. The submission version removes owners, statuses and notes.</p><div class="row">${fmtButtons(id, true)}</div><p class="small muted">More reports are on the <a href="#/exports" onclick="closeModal()">Exports</a> page.</p>`);
 }
 
 /* ---------- Amendments & Q&A ---------- */
@@ -1451,6 +1540,7 @@ V.drafts = p => {
   const counts = {}; all.forEach(g => counts[g.node] = (counts[g.node] || 0) + 1);
   const themes = p.themes.filter(t => t.node === n.id);
   return `<h1>Drafts &amp; Gap Check</h1><p class="sub">Nine gap detectors for common technical-volume failures run on every save, not just at Red Team.</p>
+ <select class="narrow-only" aria-label="Section" onchange="location.hash='#/drafts?n='+this.value">${p.outline.map(o => `<option value="${o.id}" ${o.id === n.id ? 'selected' : ''}>${'\u00a0'.repeat(o.level * 3)}${esc(o.num + ' ' + short(o.title, 50))}${counts[o.id] ? ' (' + counts[o.id] + ' flags)' : ''}</option>`).join('')}</select>
   <div class="split"><div class="card list" style="padding:8px;max-height:75vh;overflow:auto">${p.outline.map(o => `<a href="#/drafts?n=${o.id}" class="${o.id === n.id ? 'on' : ''}" style="padding-left:${10 + o.level * 14}px"><span>${esc(o.num)} ${esc(short(o.title, 34))}</span>${counts[o.id] ? `<span class="cnt bad">${counts[o.id]}</span>` : (p.drafts[o.id] || '').trim() ? '<span class="ok-t">●</span>' : ''}</a>`).join('')}</div>
   <div>
     <div class="card"><div class="row sb"><h2>${esc(n.num)} ${esc(n.title)}</h2><span class="small muted">${words} words · ~${(words / (+p.settings.wpp || 500)).toFixed(1)} of ${n.pages ?? '—'} pages · owner: ${esc(userName(n.owner) || '—')}</span></div>
@@ -1472,7 +1562,7 @@ function scaffold(id){
 
 /* ---------- Win themes ---------- */
 V.themes = p => `<div class="row sb"><div><h1>Win Themes</h1><p class="sub">Tie each discriminator to a task area, the risk it reduces, its proof, and the section where evaluators will score it. Floating themes are flagged (G7).</p></div>${can('themes') ? `<button class="btn pri" onclick="editTheme()">+ Theme</button>` : ''}</div>
-  <div class="card">${p.themes.length ? `<div class="tw"><table><tr><th>Theme / discriminator</th><th>Customer hot button / risk addressed</th><th>Proof point</th><th>Placed in</th><th>Status</th><th></th></tr>${p.themes.map(t => { const n = p.outline.find(x => x.id === t.node); const fl = gaps(p).find(g => g.code === 'G7' && g.msg.includes(t.title)); return `<tr><td><b>${esc(t.title)}</b></td><td>${esc(t.risk)}</td><td>${esc(t.proof)}${/\d/.test(t.proof || '') ? '' : ' <span class="chip warn">no metric</span>'}</td><td>${n ? esc(n.num + ' ' + n.title) : '<span class="bad-t">not placed</span>'}</td><td>${fl ? '<span class="chip bad">floating</span>' : '<span class="chip ok">anchored</span>'}</td><td>${can('themes') ? `<button class="btn sm" onclick="editTheme('${t.id}')">Edit</button><button class="btn sm danger" onclick="act('themes.delete',{id:'${t.id}'})">×</button>` : ''}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">No win themes yet.</p>'}</div>`;
+  <div class="card">${p.themes.length ? `<div class="tw"><table class="mid"><tr><th>Theme / discriminator</th><th>Customer hot button / risk addressed</th><th>Proof point</th><th>Placed in</th><th>Status</th><th></th></tr>${p.themes.map(t => { const n = p.outline.find(x => x.id === t.node); const fl = gaps(p).find(g => g.code === 'G7' && g.msg.includes(t.title)); return `<tr><td><b>${esc(t.title)}</b></td><td>${esc(t.risk)}</td><td>${esc(t.proof)}${/\d/.test(t.proof || '') ? '' : ' <span class="chip warn">no metric</span>'}</td><td>${n ? esc(n.num + ' ' + n.title) : '<span class="bad-t">not placed</span>'}</td><td>${fl ? '<span class="chip bad">floating</span>' : '<span class="chip ok">anchored</span>'}</td><td>${can('themes') ? `<button class="btn sm" onclick="editTheme('${t.id}')">Edit</button><button class="btn sm danger" onclick="act('themes.delete',{id:'${t.id}'})">×</button>` : ''}</td></tr>`; }).join('')}</table></div>` : '<p class="muted">No win themes yet.</p>'}</div>`;
 function editTheme(id){
   const p = P(), t = id ? p.themes.find(x => x.id === id) : {title: '', risk: '', proof: '', node: ''};
   modal(id ? 'Edit win theme' : 'New win theme', `<label class="f">Theme / discriminator</label><input id="tt" value="${esc(t.title)}"><label class="f">Hot button or risk it addresses</label><input id="tr" value="${esc(t.risk)}"><label class="f">Proof point (metric, method, past performance)</label><input id="tp" value="${esc(t.proof)}"><label class="f">Place in outline section</label><select id="tn"><option value="">— not placed —</option>${p.outline.map(n => `<option value="${n.id}" ${t.node === n.id ? 'selected' : ''}>${esc(n.num + ' ' + n.title)}</option>`).join('')}</select>`,
@@ -1487,14 +1577,14 @@ V.pricing = p => {
     <div class="card"><h2>Indirect rates &amp; escalation</h2><div class="row">${[['fringe','Fringe %'],['oh','Overhead %'],['ga','G&A %'],['fee','Fee/profit %'],['esc','Escalation %/yr'],['optYears','Option years']].map(([k, l]) => `<label class="small">${l}<br><input type="number" step="0.1" value="${r[k]}" ${ed} style="width:90px" onchange="act('pricing.rates',{rates:{${k}:+this.value}})"></label>`).join('')}</div>
       <p class="small muted">Wrap rate = (1+fringe)(1+OH)(1+G&amp;A)(1+fee) = <b>${loadedRate(1, r).toFixed(3)}×</b></p></div>
     <div class="card"><h2>Total evaluated price</h2><div class="tile" style="border:0;padding:0"><div class="v">${money(calc.total)}</div><div class="l">${calc.yrs} periods (base + ${calc.yrs - 1} options)</div></div>
-      <table style="margin-top:8px"><tr>${calc.byYear.map((_, i) => `<th>${i ? 'OY' + i : 'Base'}</th>`).join('')}</tr><tr>${calc.byYear.map(v => `<td>${money(v)}</td>`).join('')}</tr></table></div>
+      <div class="tw" style="margin-top:8px;border:0"><table><tr>${calc.byYear.map((_, i) => `<th>${i ? 'OY' + i : 'Base'}</th>`).join('')}</tr><tr>${calc.byYear.map(v => `<td style="white-space:nowrap">${money(v)}</td>`).join('')}</tr></table></div></div>
   </div>
   <div class="card"><div class="row sb"><h2>Labor categories</h2>${can('price') ? `<button class="btn sm" onclick="act('pricing.lcat',{name:'New LCAT',level:'Mid',rate:60})">+ LCAT</button>` : ''}</div>
-    <div class="tw"><table><tr><th>Labor category</th><th>Level</th><th>Direct $/hr</th><th>Loaded $/hr</th><th>Hours priced</th><th></th></tr>${p.lcats.map(l => `<tr><td><input value="${esc(l.name)}" ${ed} onchange="act('pricing.lcat',{id:'${l.id}',name:this.value})"></td><td><select ${ed} onchange="act('pricing.lcat',{id:'${l.id}',level:this.value})">${['Junior','Mid','Senior','Principal'].map(x => `<option ${l.level === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td><input type="number" step="0.01" value="${l.rate}" ${ed} onchange="act('pricing.lcat',{id:'${l.id}',rate:+this.value})"></td><td>${money(loadedRate(l.rate, r))}</td><td>${p.staffing.filter(s => s.lcat === l.id).reduce((a, b) => a + (+b.hours || 0), 0).toLocaleString()}</td><td>${can('price') ? `<button class="btn sm danger" onclick="act('pricing.lcatDelete',{id:'${l.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div></div>
+    <div class="tw"><table class="mid"><tr><th>Labor category</th><th>Level</th><th>Direct $/hr</th><th>Loaded $/hr</th><th>Hours priced</th><th></th></tr>${p.lcats.map(l => `<tr><td><input value="${esc(l.name)}" ${ed} onchange="act('pricing.lcat',{id:'${l.id}',name:this.value})"></td><td><select ${ed} onchange="act('pricing.lcat',{id:'${l.id}',level:this.value})">${['Junior','Mid','Senior','Principal'].map(x => `<option ${l.level === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td><input type="number" step="0.01" value="${l.rate}" ${ed} onchange="act('pricing.lcat',{id:'${l.id}',rate:+this.value})"></td><td>${money(loadedRate(l.rate, r))}</td><td>${p.staffing.filter(s => s.lcat === l.id).reduce((a, b) => a + (+b.hours || 0), 0).toLocaleString()}</td><td>${can('price') ? `<button class="btn sm danger" onclick="act('pricing.lcatDelete',{id:'${l.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div></div>
   <div class="card"><div class="row sb"><h2>Staffing grid by task (hours per year)</h2>${can('price') && tk.length ? `<button class="btn sm" onclick="act('pricing.staff',{task:'${tk[0].id}',lcat:'${(p.lcats[0] || {}).id}',hours:960})">+ Row</button>` : ''}</div>
-    ${tk.length ? `<div class="tw"><table><tr><th>Task (outline)</th><th>Labor category</th><th>Hours / yr</th><th>Loaded rate</th><th>Total (all years)</th><th></th></tr>${calc.rows.map(s => `<tr><td><select ${ed} onchange="act('pricing.staff',{id:'${s.id}',task:this.value})">${tk.map(n => `<option value="${n.id}" ${s.task === n.id ? 'selected' : ''}>${esc(n.num + ' ' + short(n.title, 40))}</option>`).join('')}</select></td><td><select ${ed} onchange="act('pricing.staff',{id:'${s.id}',lcat:this.value})">${p.lcats.map(l => `<option value="${l.id}" ${s.lcat === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></td><td><input type="number" value="${s.hours}" ${ed} onchange="act('pricing.staff',{id:'${s.id}',hours:+this.value})"></td><td>${money(s.ld)}</td><td>${money(s.tot)}</td><td>${can('price') ? `<button class="btn sm danger" onclick="act('pricing.staffDelete',{id:'${s.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Generate the outline to price by task.</p>'}</div>
+    ${tk.length ? `<div class="tw"><table class="mid"><tr><th>Task (outline)</th><th>Labor category</th><th>Hours / yr</th><th>Loaded rate</th><th>Total (all years)</th><th></th></tr>${calc.rows.map(s => `<tr><td><select ${ed} onchange="act('pricing.staff',{id:'${s.id}',task:this.value})">${tk.map(n => `<option value="${n.id}" ${s.task === n.id ? 'selected' : ''}>${esc(n.num + ' ' + short(n.title, 40))}</option>`).join('')}</select></td><td><select ${ed} onchange="act('pricing.staff',{id:'${s.id}',lcat:this.value})">${p.lcats.map(l => `<option value="${l.id}" ${s.lcat === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></td><td><input type="number" value="${s.hours}" ${ed} onchange="act('pricing.staff',{id:'${s.id}',hours:+this.value})"></td><td>${money(s.ld)}</td><td>${money(s.tot)}</td><td>${can('price') ? `<button class="btn sm danger" onclick="act('pricing.staffDelete',{id:'${s.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Generate the outline to price by task.</p>'}</div>
   <div class="card" data-tour="realism"><h2>Cost / technical realism check</h2><p class="small muted">Compares the seniority the draft claims with the labor mix priced for the same task (feeds gap detector G6).</p>
-    <table><tr><th>Task</th><th>Hours/yr</th><th>Senior+Principal share</th><th>Seniority claims in draft</th><th>Result</th></tr>${real.map(x => `<tr><td>${esc(x.n.num + ' ' + short(x.n.title, 50))}</td><td>${x.hrs.toLocaleString()}</td><td>${Math.round(x.share * 100)}%</td><td>${x.claims}</td><td>${x.flag ? `<span class="${x.hrs ? 'bad-t' : 'warn-t'} small">${esc(x.flag)}</span>` : '<span class="chip ok">consistent</span>'}</td></tr>`).join('')}</table></div>`;
+    <div class="tw"><table class="mid"><tr><th>Task</th><th>Hours/yr</th><th>Senior+Principal share</th><th>Seniority claims in draft</th><th>Result</th></tr>${real.map(x => `<tr><td>${esc(x.n.num + ' ' + short(x.n.title, 50))}</td><td>${x.hrs.toLocaleString()}</td><td>${Math.round(x.share * 100)}%</td><td>${x.claims}</td><td>${x.flag ? `<span class="${x.hrs ? 'bad-t' : 'warn-t'} small">${esc(x.flag)}</span>` : '<span class="chip ok">consistent</span>'}</td></tr>`).join('')}</table></div></div>`;
 };
 
 /* ---------- Reviews ---------- */
@@ -1516,12 +1606,12 @@ V.schedule = p => {
 
 /* ---------- Notifications ---------- */
 V.notifications = p => `<h1>Notifications</h1><p class="sub">Email queue. In the PHP build these are sent with mail()/SMTP; here they're simulated.</p>
-  <div class="card">${p.mail.length ? `<div class="tw"><table><tr><th>When</th><th>To</th><th>Subject</th><th>Body</th><th>Status</th></tr>${p.mail.map(m => `<tr><td class="small">${fmtDT(m.ts)}</td><td>${esc(userName(m.to))}<div class="small muted">${esc(m.toEmail)}</div></td><td>${esc(m.subject)}</td><td class="small">${esc(short(m.body, 160))}</td><td>${m.status === 'Queued' ? `<button class="btn sm" onclick="act('mail.markSent',{id:'${m.id}'})">Mark sent</button>` : `<span class="chip ok">${esc(m.status)}</span>`}</td></tr>`).join('')}</table></div>` : '<p class="muted">No notifications yet. Assigning owners, applying amendments and adding review findings create them.</p>'}</div>`;
+  <div class="card">${p.mail.length ? `<div class="tw"><table class="mid"><tr><th>When</th><th>To</th><th>Subject</th><th>Body</th><th>Status</th></tr>${p.mail.map(m => `<tr><td class="small">${fmtDT(m.ts)}</td><td>${esc(userName(m.to))}<div class="small muted">${esc(m.toEmail)}</div></td><td>${esc(m.subject)}</td><td class="small">${esc(short(m.body, 160))}</td><td>${m.status === 'Queued' ? `<button class="btn sm" onclick="act('mail.markSent',{id:'${m.id}'})">Mark sent</button>` : `<span class="chip ok">${esc(m.status)}</span>`}</td></tr>`).join('')}</table></div>` : '<p class="muted">No notifications yet. Assigning owners, applying amendments and adding review findings create them.</p>'}</div>`;
 
 /* ---------- Users ---------- */
 V.users = p => `<div class="row sb"><div><h1>Users &amp; Roles</h1><p class="sub">Role-based access, matching the Muster pattern. Demo mode has no passwords.</p></div>${can('manageUsers') ? `<button class="btn pri" onclick="editUser()">+ User</button>` : ''}</div>
-  <div class="card"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Owns rows</th><th></th></tr>${D().users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me().id ? ' <span class="chip">you</span>' : ''}</td><td>${esc(u.email)}</td><td>${can('manageUsers') ? `<select onchange="act('users.save',{id:'${u.id}',role:this.value})">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>` : esc(u.role)}</td><td>${p.reqs.filter(r => r.active && r.owner === u.id).length}</td><td>${can('manageUsers') ? `<button class="btn sm" onclick="editUser('${u.id}')">Edit</button><button class="btn sm danger" onclick="if(confirm('Delete user?'))act('users.delete',{id:'${u.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div>
-  <div class="card" data-tour="perms"><h2>Permission matrix</h2><div class="tw"><table><tr><th>Permission</th>${ROLES.map(r => `<th>${r}</th>`).join('')}</tr>${Object.entries(PERMS).map(([k, rs]) => `<tr><td class="mono">${k}</td>${ROLES.map(r => `<td>${rs.includes(r) ? '<span class="ok-t">✓</span>' : ''}</td>`).join('')}</tr>`).join('')}</table></div>
+  <div class="card"><div class="tw" style="border:0"><table class="mid"><tr><th>Name</th><th>Email</th><th>Role</th><th>Owns rows</th><th></th></tr>${D().users.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === me().id ? ' <span class="chip">you</span>' : ''}</td><td>${esc(u.email)}</td><td>${can('manageUsers') ? `<select onchange="act('users.save',{id:'${u.id}',role:this.value})">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>` : esc(u.role)}</td><td>${p.reqs.filter(r => r.active && r.owner === u.id).length}</td><td>${can('manageUsers') ? `<button class="btn sm" onclick="editUser('${u.id}')">Edit</button><button class="btn sm danger" onclick="if(confirm('Delete user?'))act('users.delete',{id:'${u.id}'})">×</button>` : ''}</td></tr>`).join('')}</table></div></div>
+  <div class="card" data-tour="perms"><h2>Permission matrix</h2><div class="tw"><table class="mid"><tr><th>Permission</th>${ROLES.map(r => `<th>${r}</th>`).join('')}</tr>${Object.entries(PERMS).map(([k, rs]) => `<tr><td class="mono">${k}</td>${ROLES.map(r => `<td>${rs.includes(r) ? '<span class="ok-t">✓</span>' : ''}</td>`).join('')}</tr>`).join('')}</table></div>
   <p class="small muted">Writers and other non-viewers can also update status, location and evidence on matrix rows they own.</p></div>`;
 function editUser(id){ const u = id ? D().users.find(x => x.id === id) : {name: '', email: '', role: 'Writer'}; modal(id ? 'Edit user' : 'New user', `<label class="f">Name</label><input id="un" value="${esc(u.name)}"><label class="f">Email</label><input id="ue" value="${esc(u.email)}"><label class="f">Role</label><select id="ur">${ROLES.map(r => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>${window.SERVER_MODE ? `<label class="f">${id ? 'New password (leave blank to keep)' : 'Password'}</label><input id="upw" type="password" autocomplete="new-password">` : ''}`, () => { if(!$('#un').value.trim()){ toast('Name is required', 'bad'); return false; } const pl = {id, name: $('#un').value.trim(), email: $('#ue').value.trim(), role: $('#ur').value}; if($('#upw') && $('#upw').value) pl.password = $('#upw').value; return act('users.save', pl, 'User saved'); }); }
 
@@ -1597,6 +1687,7 @@ const PAGE_GUIDE = [
   ['pricing','Pricing','Set indirect rates and option years, edit LCATs, and staff each task. The realism check compares the seniority claimed in drafts with the labor priced.'],
   ['reviews','Color Reviews','Add Pink, Red or Gold findings against outline sections. The section owner is notified.'],
   ['schedule','Schedule','Milestones back-planned from the due date. Edit key facts on the Dashboard if the date is wrong.'],
+  ['exports','Exports','Download any report as PDF, Word or Excel: status report, compliance matrix (submission or internal), proposal draft, gap report, amendments, review findings, pricing, Q&A log, or the full package.'],
   ['notifications','Notifications','Emails created by assignments, amendments and review findings. The PHP build can send them.'],
   ['users','Users & Roles','Add people and set roles. The permission matrix shows what each role can do.'],
   ['data','Data & Migration','Export or import JSON backups, set words per page, and see the database schema and API actions.']
@@ -1605,7 +1696,7 @@ V.help = p => {
   const gapFix = {G1:'For each task: understanding, methods/tools/decision points, who performs the work.', G2:'Add an outline section for the Section M item, or set its "M home" on the Outline page.', G3:'Attach a metric, named method or past-performance result to the claim.', G4:'Add hours for that labor category in Pricing, or remove it from the approach.', G5:'Cut words or rebalance page budgets. Check whether exhibits count toward the limit.', G6:'Raise senior hours for the task or tone down seniority claims; keep the BOE consistent.', G7:'Place the theme in an evaluated section and use its words in that section\'s draft.', G8:'Rewrite in active voice: "Our team will…".', G10:'Draft the section, or set the requirement back to Drafted / Not started.'};
   return `${pageHead('Help', 'How to use Proposal Workbench, page by page, plus a glossary of proposal terms.')}
   <div class="help">
-    <div class="help-hero"><div class="tourcard"><h2>New here? Take the tour.</h2><p>Twenty short steps from loading an RFP to a reviewed, compliant proposal. It can load sample data for you.</p><button class="btn pri big" onclick="Tour.start()">Start the guided tour</button></div>
+    <div class="help-hero"><div class="tourcard"><h2>New here? Take the tour.</h2><p>${TOUR_STEPS.length} short steps from loading an RFP to a reviewed, compliant proposal. It can load sample data for you.</p><button class="btn pri big" onclick="Tour.start()">Start the guided tour</button></div>
       <div class="card" style="margin:0"><h2>Appearance</h2>${Appearance.controls()}</div></div>
     <div class="card"><input id="hq" placeholder="Search help…" style="width:100%" oninput="helpFilter(this.value)"></div>
     <div class="card" data-hs><h2>Getting started in six steps</h2><ol class="steps">
@@ -1625,7 +1716,7 @@ V.help = p => {
       <details data-hs><summary>Requirements are split oddly or merged</summary><div><p>Extraction expects numbered paragraphs (L.4.1, C.3.2). Fix individual rows in Shred Review, or paste cleaner text.</p></div></details>
       <details data-hs><summary>The L/M/PWS links look wrong</summary><div><p>Links are suggested by keyword similarity. Use <i>Rebuild L/M/PWS links</i> after edits, and review links before export.</p></div></details>
       <details data-hs><summary>"Browser storage is full"</summary><div><p>The standalone version keeps data in this browser. Export a backup from Data &amp; Migration and remove old proposals, or use the PHP version.</p></div></details>
-      <details data-hs><summary>Excel export downloaded a CSV</summary><div><p>The Excel library loads from the internet. Offline, the export falls back to CSV, which opens in Excel.</p></div></details>
+      <details data-hs><summary>PDF export opened a print dialog</summary><div><p>The PDF library loads from the internet. Offline, the app opens the print dialog instead: choose "Save as PDF". Word and Excel exports always work offline.</p></div></details>
       <details data-hs><summary>"Someone else just changed this proposal"</summary><div><p>PHP version only: another user saved first. The latest copy was loaded; repeat your change.</p></div></details>
     </div>
   </div>`;
@@ -1652,11 +1743,9 @@ V.about = p => `${pageHead('About', 'What Proposal Workbench is and how it is bu
       <li>The PHP version adds sign-in, roles, server-side permission checks, file storage, an activity log and email notifications.</li>
       <li>No AI service is called. AI-assisted extraction and drafting are on the roadmap.</li></ul></div>
     <div class="card"><h2>What's new in ${esc(APP.version)}</h2><ul class="small">
-      <li>New look based on the NexaBridge AI / Muster design system: Manrope type, ink-and-yellow palette, pill badges and a yellow tour spotlight.</li>
-      <li>Light, dark and system themes, plus six color palettes (user menu → Appearance, or Help).</li>
-      <li>User menu with Help, tour, About and Switch user; bottom-centered notifications.</li>
-      <li>Earlier in 0.3.0: guided tour, Help and About pages.</li>
-      <li>0.4.1: About page simplified.</li></ul></div>
+      <li>Exports page: ten reports, each as PDF, Word (.docx) or Excel (.xlsx). Word and Excel work offline.</li>
+      <li>Separate light and dark themes: seven of each, plus Light / Dark / System mode.</li>
+      <li>0.4: NexaBridge AI / Muster look. 0.3: guided tour, Help and About.</li></ul></div>
     <div class="card"><h2>Sample data</h2><p class="small">The sample solicitation (DES-27-R-0042) and amendment are fictional and exist only to demonstrate the workflow.</p></div>
   </div>`;
 
@@ -1685,6 +1774,7 @@ const TOUR_STEPS = [
   {route: 'themes', sel: 'main .card', title: 'Win themes', body: '<p>Tie each discriminator to a customer concern, a proof point and the section where it will be scored. Themes that only live in the executive summary are flagged.</p>'},
   {route: 'pricing', sel: '[data-tour="realism"]', title: 'Pricing realism', body: '<p>Labor is priced by task. This check warns when a draft promises senior expertise but the price uses mostly junior hours — a common realism finding.</p>'},
   {route: 'reviews', sel: 'main .grid', title: 'Color reviews', body: '<p>Pink, Red and Gold Team findings are recorded like an evaluator would: strengths, weaknesses, deficiencies and risks, each tied to a section.</p>'},
+  {route: 'exports', sel: '[data-tour="exports"]', title: 'Export anything', body: '<p>Download the status report, compliance matrix, proposal draft, gap report, amendments, reviews, pricing or Q&amp;A log as <b>PDF</b>, <b>Word</b> or <b>Excel</b>, or everything as one package.</p>'},
   {route: 'users', sel: '[data-tour="perms"]', title: 'Roles and permissions', body: '<p>Each role sees and edits different things. Use <b>Switch user</b> in the header to try the app as a Writer or Reviewer.</p>'},
   {route: 'help', sel: '[data-tour="tourbtn"]', title: "You're ready", body: '<p>That\'s the workflow. <b>Help</b> has a page-by-page guide, glossary and troubleshooting; <b>About</b> explains how the app is built. Restart this tour any time with the <b>Tour</b> button.</p>'}
 ];
@@ -1700,7 +1790,7 @@ const Tour = {
   },
   start(i = 0){ closeModal(); this.on = true; this.i = i; this.markSeen(); document.addEventListener('keydown', this.onKey); window.addEventListener('resize', this.onResize); this.show(); },
   end(done){
-    this.on = false; ['tour-hl','tour-pop','tour-block'].forEach(id => { const e = document.getElementById(id); if(e) e.remove(); });
+    this.on = false; document.body.classList.remove('nav-open'); ['tour-hl','tour-pop','tour-block'].forEach(id => { const e = document.getElementById(id); if(e) e.remove(); });
     document.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize);
     if(done) toast('Tour complete. Help has more detail any time.', 'ok');
   },
@@ -1709,6 +1799,7 @@ const Tour = {
   async show(){
     const s = this.step();
     if(s.route && route() !== s.route){ location.hash = '#/' + s.route; await sleep(150); }
+    document.body.classList.toggle('nav-open', s.sel === '[data-tour="nav"]' && matchMedia('(max-width:1023px)').matches); await sleep(s.sel === '[data-tour="nav"]' ? 260 : 0);
     await sleep(30); this.redraw(true);
   },
   target(){ const s = this.step(); return (s.sel && document.querySelector(s.sel)) || (s.fallback && document.querySelector(s.fallback)) || null; },
@@ -1747,6 +1838,266 @@ const Tour = {
   onKey(e){ if(!Tour.on || $('#modal').classList.contains('open')) return; if(e.key === 'ArrowRight') Tour.go(1); else if(e.key === 'ArrowLeft') Tour.go(-1); else if(e.key === 'Escape') Tour.end(); },
   onResize(){ Tour.redraw(false); }
 };
+
+/* =========================================================================
+   Exports: PDF, Word (.docx) and Excel (.xlsx)
+   Word and Excel files are written natively (Office Open XML in a zip), so they
+   work offline. PDF uses jsPDF + AutoTable, with a print-to-PDF fallback.
+   A report is {title, subtitle, landscape, sections:[{h, level, p:[], table:{cols, rows, widths}, sheet, docOnly, xlsxOnly}]}.
+   ========================================================================= */
+const FMT = {pdf: 'PDF', docx: 'Word', xlsx: 'Excel'};
+const MIME = {docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf'};
+const xesc = s => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cellText = c => (c && typeof c === 'object') ? (c.fmt === 'money' ? money(c.v) : String(c.v)) : String(c ?? '');
+const words = t => { t = String(t || '').trim(); return t ? t.split(/\s+/).length : 0; };
+
+/* ---------- zip (stored) ---------- */
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(buf){ let c = 0xFFFFFFFF; for(let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files, type){
+  const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+  const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2], [28, 0, 2]].forEach(([o, v, n]) => n === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, name.length, 2], [42, offset, 4]].forEach(([o, v, n]) => n === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+    parts.push(lh, name, data); central.push(ch, name);
+    offset += 30 + name.length + data.length;
+  });
+  const cd = central.reduce((a, x) => a + x.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cd, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], {type});
+}
+const coreXml = rep => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xesc(rep.title)}</dc:title><dc:creator>${xesc(me() ? me().name : APP.name)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`;
+
+/* ---------- Word (.docx) ---------- */
+function buildDocx(rep){
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const run = (t, o = {}) => `<w:r>${o.b || o.color || o.sz ? `<w:rPr>${o.b ? '<w:b/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr>` : ''}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
+  const para = (t, style) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}${run(t)}</w:p>`;
+  const pageW = rep.landscape ? 15840 : 12240, pageH = rep.landscape ? 12240 : 15840, M = 1080, usable = pageW - 2 * M;
+  const table = tb => {
+    const ws = tb.widths || tb.cols.map(() => 1), tot = ws.reduce((a, b) => a + b, 0), tw = ws.map(w => Math.floor(usable * w / tot));
+    const cell = (c, i, head) => `<w:tc><w:tcPr><w:tcW w:w="${tw[i]}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="101418"/>' : ''}</w:tcPr>${cellText(c).split('\n').map(line => `<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>${run(line, head ? {b: 1, color: 'FFFFFF', sz: 18} : {sz: 18})}</w:p>`).join('')}</w:tc>`;
+    return `<w:tbl><w:tblPr><w:tblStyle w:val="PWTable"/><w:tblW w:w="${usable}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${tw.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr><w:trPr><w:tblHeader/></w:trPr>${tb.cols.map((c, i) => cell(c, i, true)).join('')}</w:tr>${tb.rows.map(r => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${tb.cols.map((_, i) => cell(r[i], i, false)).join('')}</w:tr>`).join('')}</w:tbl><w:p/>`;
+  };
+  let body = para(rep.title, 'Title') + para(rep.subtitle, 'Subtitle');
+  rep.sections.filter(s => !s.xlsxOnly).forEach(s => {
+    if(s.h) body += para(s.h, s.level === 1 ? 'Heading1' : 'Heading2');
+    (s.p || []).forEach((t, i) => String(t).split('\n').forEach(line => { body += para(line, s.meta && i === 0 ? 'Subtle' : null); }));
+    if(s.table) body += s.table.rows.length ? table(s.table) : para(s.empty || 'None.', 'Subtle');
+  });
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="${pageW}" w:h="${pageH}"${rep.landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${M}" w:right="${M}" w:bottom="${M}" w:left="${M}" w:header="720" w:footer="540" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const footer = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="4" w:color="FFD84A"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="${usable}"/></w:tabs></w:pPr>${run(`${rep.title} · ${P().facts.solNo || P().name}`, {sz: 16, color: '5B6672'})}<w:r><w:rPr><w:sz w:val="16"/><w:color w:val="5B6672"/></w:rPr><w:tab/><w:t xml:space="preserve">Page </w:t></w:r><w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:sz w:val="16"/><w:color w:val="5B6672"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>`;
+  const bdr = (k) => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="D5DAE0"/>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:color w:val="101418"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="40"/></w:pPr><w:rPr><w:b/><w:sz w:val="44"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="24" w:space="6" w:color="FFD84A"/></w:pBdr><w:spacing w:after="280"/></w:pPr><w:rPr><w:color w:val="5B6672"/><w:sz w:val="20"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Subtle"><w:name w:val="Subtle"/><w:basedOn w:val="Normal"/><w:rPr><w:i/><w:color w:val="5B6672"/><w:sz w:val="20"/></w:rPr></w:style>
+<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>
+<w:style w:type="table" w:styleId="PWTable"><w:name w:val="Workbench Table"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(bdr).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
+  return zipStore([
+    {name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`},
+    {name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`},
+    {name: 'word/_rels/document.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>`},
+    {name: 'word/document.xml', data: doc}, {name: 'word/styles.xml', data: styles}, {name: 'word/footer1.xml', data: footer}, {name: 'docProps/core.xml', data: coreXml(rep)}
+  ], MIME.docx);
+}
+
+/* ---------- Excel (.xlsx) ---------- */
+function buildXlsx(rep){
+  const used = new Set();
+  const sname = n => { const s = (String(n || 'Sheet').replace(/[\[\]:*?\/\\]/g, ' ').trim() || 'Sheet').slice(0, 31); let k = s, i = 2; while(used.has(k.toLowerCase())) k = s.slice(0, 27) + ' (' + i++ + ')'; used.add(k.toLowerCase()); return k; };
+  const colL = i => { let s = ''; i++; while(i > 0){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const sheets = [];
+  const summary = [{s: 3, v: rep.title}, {s: 2, v: rep.subtitle}, null];
+  rep.sections.filter(s => !s.docOnly).forEach(s => {
+    if(s.p && s.p.length){ if(s.h) summary.push({s: 4, v: s.h}); s.p.forEach(t => summary.push({s: 2, v: String(t)})); summary.push(null); }
+    if(s.table) sheets.push({name: s.sheet || s.h || 'Table', cols: s.table.cols, rows: s.table.rows});
+  });
+  const cellXml = (c, ref, style) => {
+    if(c && typeof c === 'object' && typeof c.v === 'number') return `<c r="${ref}" s="${c.fmt === 'money' ? 5 : style}"><v>${c.v}</v></c>`;
+    if(typeof c === 'number' && isFinite(c)) return `<c r="${ref}" s="${style}"><v>${c}</v></c>`;
+    const t = cellText(c); return t === '' ? '' : `<c r="${ref}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${xesc(t.slice(0, 32000))}</t></is></c>`;
+  };
+  const sheetXml = sh => {
+    const n = sh.cols.length, rows = sh.rows;
+    const width = i => Math.min(70, Math.max(8, ...[sh.cols[i], ...rows.slice(0, 300).map(r => r[i])].map(v => Math.max(...cellText(v).split('\n').map(l => l.length))) ) * 1.05 + 2);
+    const data = [`<row r="1">${sh.cols.map((c, i) => cellXml(c, colL(i) + 1, 1)).join('')}</row>`].concat(rows.map((r, ri) => `<row r="${ri + 2}">${sh.cols.map((_, i) => cellXml(r[i], colL(i) + (ri + 2), 2)).join('')}</row>`)).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${sh.cols.map((_, i) => `<col min="${i + 1}" max="${i + 1}" width="${width(i).toFixed(1)}" customWidth="1"/>`).join('')}</cols><sheetData>${data}</sheetData>${rows.length ? `<autoFilter ref="A1:${colL(n - 1)}${rows.length + 1}"/>` : ''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  };
+  const summaryXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="120" customWidth="1"/></cols><sheetData>${summary.map((c, i) => c ? `<row r="${i + 1}">${cellXml(c.v, 'A' + (i + 1), c.s)}</row>` : '').join('')}</sheetData></worksheet>`;
+  const all = [{name: sname('Summary'), xml: summaryXml}, ...sheets.map(s => ({name: sname(s.name), xml: sheetXml(s)}))];
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0"/></numFmts><fonts count="4"><font><sz val="11"/><color rgb="FF101418"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="16"/><color rgb="FF101418"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="12"/><color rgb="FF101418"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF101418"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFE3E6EA"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return zipStore([
+    {name: '[Content_Types].xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${all.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`},
+    {name: '_rels/.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`},
+    {name: 'xl/workbook.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="${all.length > 1 ? 1 : 0}"/></bookViews><sheets>${all.map((s, i) => `<sheet name="${xesc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${all.slice(1).map((s, i) => sheets[i].rows.length ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i + 1}" hidden="1">'${xesc(s.name.replace(/'/g, "''"))}'!$A$1:$${colL(sheets[i].cols.length - 1)}$${sheets[i].rows.length + 1}</definedName>` : '').join('')}</definedNames></workbook>`},
+    {name: 'xl/_rels/workbook.xml.rels', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${all.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${all.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name: 'xl/styles.xml', data: styles},
+    ...all.map((s, i) => ({name: `xl/worksheets/sheet${i + 1}.xml`, data: s.xml})),
+    {name: 'docProps/core.xml', data: coreXml(rep)}
+  ], MIME.xlsx);
+}
+
+/* ---------- PDF ---------- */
+const PDF_MAP = {'→':'->','←':'<-','↔':'<->','✓':'Yes','✗':'No','⚠':'!','●':'*','≥':'>=','≤':'<=','×':'x','⟲':'','·':'·'};
+const CP1252_EXTRA = '–—‘’“”•…€™';
+const pdfSafe = s => cellText(s).replace(/[^\u0000-ÿ]/g, ch => PDF_MAP[ch] ?? (CP1252_EXTRA.includes(ch) ? ch : '?'));
+async function buildPdf(rep){
+  await loadScript(CDN.jspdf); await loadScript(CDN.autotable);
+  const {jsPDF} = window.jspdf, doc = new jsPDF({orientation: rep.landscape ? 'landscape' : 'portrait', unit: 'pt', format: 'letter'});
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 46, maxW = W - 2 * M; let y = M;
+  const INK = [16, 20, 24], SLATE = [91, 102, 114];
+  const ensure = h => { if(y + h > H - M - 14){ doc.addPage(); y = M; } };
+  const text = (t, size, style, color, gap) => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); doc.splitTextToSize(pdfSafe(t), maxW).forEach(l => { ensure(size * 1.35); doc.text(l, M, y + size); y += size * 1.35; }); y += gap; };
+  text(rep.title, 20, 'bold', INK, 2); text(rep.subtitle, 9.5, 'normal', SLATE, 4);
+  doc.setDrawColor(255, 216, 74); doc.setLineWidth(3); doc.line(M, y, W - M, y); y += 18;
+  rep.sections.filter(s => !s.xlsxOnly).forEach(s => {
+    if(s.h){ ensure(48); text(s.h, s.level === 1 ? 15 : 12, 'bold', INK, 4); }
+    (s.p || []).forEach((t, i) => String(t).split('\n').forEach(line => text(line, s.meta && i === 0 ? 9 : 10, s.meta && i === 0 ? 'italic' : 'normal', s.meta && i === 0 ? SLATE : INK, 4)));
+    if(s.table){
+      if(!s.table.rows.length){ text(s.empty || 'None.', 9.5, 'italic', SLATE, 6); return; }
+      const ws = s.table.widths || s.table.cols.map(() => 1), tot = ws.reduce((a, b) => a + b, 0);
+      doc.autoTable({startY: y, head: [s.table.cols.map(pdfSafe)], body: s.table.rows.map(r => s.table.cols.map((_, i) => pdfSafe(r[i]))), margin: {left: M, right: M, top: M, bottom: M + 14},
+        styles: {font: 'helvetica', fontSize: s.table.cols.length > 9 ? 7 : 8.5, cellPadding: 4, overflow: 'linebreak', textColor: INK, lineColor: [227, 230, 234], lineWidth: 0.5, valign: 'top'},
+        headStyles: {fillColor: INK, textColor: 255, fontStyle: 'bold'}, alternateRowStyles: {fillColor: [246, 247, 249]},
+        columnStyles: Object.fromEntries(ws.map((w, i) => [i, {cellWidth: maxW * w / tot}]))});
+      y = doc.lastAutoTable.finalY + 18;
+    }
+  });
+  const n = doc.getNumberOfPages(), foot = pdfSafe(`${rep.title} · ${P().facts.solNo || P().name}`);
+  for(let i = 1; i <= n; i++){ doc.setPage(i); doc.setDrawColor(255, 216, 74); doc.setLineWidth(1); doc.line(M, H - 34, W - M, H - 34); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...SLATE); doc.text(foot, M, H - 22); doc.text(`Page ${i} of ${n}`, W - M, H - 22, {align: 'right'}); }
+  return doc.output('blob');
+}
+function printReport(rep){
+  const tbl = tb => tb.rows.length ? `<table><thead><tr>${tb.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${tb.rows.map(r => `<tr>${tb.cols.map((_, i) => `<td>${esc(cellText(r[i])).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="s">None.</p>';
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(rep.title)}</title><style>@page{size:letter ${rep.landscape ? 'landscape' : 'portrait'};margin:0.6in}body{font:10.5pt/1.45 Manrope,Calibri,Arial,sans-serif;color:#101418}h1{font-size:20pt;margin:0}.sub{color:#5b6672;border-bottom:3pt solid #ffd84a;padding-bottom:6pt;margin-bottom:14pt}h2{font-size:14pt;margin:16pt 0 6pt}h3{font-size:12pt;margin:12pt 0 4pt}table{border-collapse:collapse;width:100%;font-size:8.5pt;margin:4pt 0 12pt}th{background:#101418;color:#fff;text-align:left;padding:4pt}td{border-bottom:0.5pt solid #e3e6ea;padding:4pt;vertical-align:top}tr{page-break-inside:avoid}thead{display:table-header-group}.s{color:#5b6672;font-style:italic}</style></head><body><h1>${esc(rep.title)}</h1><div class="sub">${esc(rep.subtitle)}</div>${rep.sections.filter(s => !s.xlsxOnly).map(s => `${s.h ? `<h${s.level === 1 ? 2 : 3}>${esc(s.h)}</h${s.level === 1 ? 2 : 3}>` : ''}${(s.p || []).map((t, i) => `<p class="${s.meta && i === 0 ? 's' : ''}">${esc(t).replace(/\n/g, '<br>')}</p>`).join('')}${s.table ? tbl(s.table) : ''}`).join('')}</body></html>`;
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+  f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+  setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); }, 400);
+}
+
+/* ---------- Reports ---------- */
+const repMeta = (p, what) => `${p.facts.solNo || p.name} · ${what} · generated ${new Date().toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}${me() ? ' by ' + me().name : ''}`;
+const linkOr = (p, id, r, secs) => reqLabel(p, id) || (secs.includes(r.section) ? r.paraRef : '');
+function rMatrix(p, internal){
+  const rows = p.reqs.filter(r => r.active).map(r => {
+    const L = linkOr(p, r.lRef, r, ['L']), M = linkOr(p, r.mRef, r, ['M']), W = linkOr(p, r.pwsRef, r, ['C','PWS']);
+    if(internal) return [reqLabel(p, r.id), r.paraRef, r.type + (r.disq ? ' (disqualifier)' : ''), r.text, L, M, W, r.location, userName(r.owner), r.status, r.evidence, r.notes];
+    const n = p.outline.find(x => x.num === r.location);
+    return [reqLabel(p, r.id), r.paraRef, r.text, L, M, W, n ? `${r.location} ${n.title}` : r.location];
+  });
+  return {title: internal ? 'Compliance Matrix (Internal)' : 'Compliance Matrix', subtitle: repMeta(p, `${rows.length} requirements`), landscape: true,
+    sections: [{sheet: internal ? 'Internal Matrix' : 'Compliance Matrix', table: internal
+      ? {cols: ['Req ID','Source','Type','Requirement','Section L','Section M','PWS','Location','Owner','Status','Evidence','Notes'], rows, widths: [5,5,7,30,5,5,5,6,8,7,10,9]}
+      : {cols: ['Req ID','RFP ref','Requirement','Section L','Section M','PWS','Proposal location'], rows, widths: [6,6,44,7,7,7,18]}}]};
+}
+function rStatus(p){
+  const s = stats(p), f = p.facts, g = gapCheck(p), dd = daysTo(f.dueDate);
+  const cov = p.outline.filter(n => n.level === 0).map(v => { const pre = v.num.replace(/\.0$/, ''); const rs = p.reqs.filter(r => r.active && (r.location === v.num || r.location.startsWith(pre + '.'))); const d = rs.filter(r => ['Addressed','Verified'].includes(r.status)).length; return [v.title, rs.length, d, rs.length ? Math.round(d * 100 / rs.length) + '%' : '—']; });
+  return {title: 'Proposal Status Report', subtitle: repMeta(p, 'status'), sections: [
+    {h: 'Summary', level: 1, p: [`${p.name}${f.dueDate ? ` is due ${f.dueDate}${f.dueTime ? ' at ' + f.dueTime : ''}` : ''}${dd !== null ? ` (${dd} days from today)` : ''}. ${s.done} of ${s.total} active requirements (${s.cov}%) are addressed or verified; ${s.unassigned} are unassigned and ${s.rework} need rework after amendments. ${g.length} gap flag${g.length === 1 ? ' is' : 's are'} open.`]},
+    {h: 'Key metrics', level: 2, sheet: 'Metrics', table: {cols: ['Metric','Value'], rows: [['Days to due date', dd ?? '—'], ['Active requirements', s.total], ['Addressed / verified', s.cov + '%'], ['Unassigned rows', s.unassigned], ['Section M orphans', p.outline.length ? s.orphanM : '—'], ['Open gap flags', g.length], ['Needs rework', s.rework], ['Pending amendments', p.amendments.filter(a => a.status === 'pending').length]], widths: [3, 1]}},
+    {h: 'Key facts', level: 2, sheet: 'Key Facts', table: {cols: ['Fact','Value'], rows: Object.keys(FACT_LABELS).filter(k => f[k] && (k !== 'pageLimits' || f[k].length)).map(k => [FACT_LABELS[k], k === 'pageLimits' ? f[k].map(v => `${v.volume}: ${v.pages} pp`).join('; ') : String(f[k])]), widths: [1, 3]}},
+    {h: 'Disqualifier checklist', level: 2, sheet: 'Disqualifiers', table: {cols: ['Req ID','Requirement','Status','Owner'], rows: s.disq.map(r => [reqLabel(p, r.id), r.text, r.status, userName(r.owner)]), widths: [1, 7, 1.5, 1.8]}},
+    {h: 'Coverage by volume', level: 2, sheet: 'Coverage', table: {cols: ['Volume','Requirements','Addressed','Coverage'], rows: cov, widths: [4, 1.3, 1.3, 1.2]}, empty: 'Generate the outline to see coverage.'},
+    {h: 'Schedule', level: 2, sheet: 'Schedule', table: {cols: ['Date','Milestone','Days from today'], rows: milestones(p).map(m => [fmtD(m.date), m.name, daysTo(m.date)]), widths: [1.4, 5, 1.4]}, empty: 'No due date set.'},
+    {h: 'Gap flags by detector', level: 2, sheet: 'Gap Summary', table: {cols: ['Code','Detector','Open flags'], rows: Object.keys(GAPS).map(k => [k, GAPS[k], g.filter(x => x.code === k).length]), widths: [0.8, 5, 1.2]}}
+  ]};
+}
+function rDraft(p){
+  const wpp = +p.settings.wpp || 500, secs = [];
+  secs.push({h: 'Outline', level: 1, sheet: 'Outline', table: {cols: ['No.','Section','Page budget','Est. pages','Owner','Requirements'], rows: p.outline.map(n => [n.num, n.title, n.pages ?? '', words(p.drafts[n.id]) ? +(words(p.drafts[n.id]) / wpp).toFixed(1) : 0, userName(n.owner), p.reqs.filter(r => r.active && r.location === n.num).length]), widths: [1, 6, 1.3, 1.2, 2, 1.4]}, empty: 'No outline yet.'});
+  p.outline.forEach(n => {
+    const t = (p.drafts[n.id] || '').trim(), rs = p.reqs.filter(r => r.active && r.location === n.num);
+    secs.push({h: `${n.num} ${n.title}`, level: n.level === 0 ? 1 : 2, docOnly: true, meta: true,
+      p: [`Page budget: ${n.pages ?? '—'} · Owner: ${userName(n.owner) || '—'}${rs.length ? ' · Addresses ' + rs.map(r => reqLabel(p, r.id)).join(', ') : ''}`, ...(t ? t.split(/\n\s*\n/) : n.level ? ['[Not yet drafted]'] : [])]});
+  });
+  secs.push({xlsxOnly: true, sheet: 'Drafts', table: {cols: ['No.','Section','Words','Draft text'], rows: p.outline.map(n => [n.num, n.title, words(p.drafts[n.id]), (p.drafts[n.id] || '').trim()])}});
+  return {title: 'Proposal Draft', subtitle: repMeta(p, 'outline and draft volumes'), sections: secs};
+}
+function rGaps(p){
+  const g = gapCheck(p), sev = {high: 'High', med: 'Medium', low: 'Low'};
+  return {title: 'Gap Check Report', subtitle: repMeta(p, `${g.length} open flags`), sections: [
+    {h: 'Summary', level: 1, sheet: 'By Detector', table: {cols: ['Code','Detector','Open flags'], rows: Object.keys(GAPS).map(k => [k, GAPS[k], g.filter(x => x.code === k).length]), widths: [0.8, 5, 1.2]}},
+    {h: 'Findings', level: 1, sheet: 'Findings', table: {cols: ['Code','Section','Severity','Finding'], rows: g.map(x => { const n = p.outline.find(o => o.id === x.node); return [x.code, n ? `${n.num} ${n.title}` : 'Proposal-wide', sev[x.sev] || x.sev, x.msg + (x.quote ? `\n"${short(x.quote, 200)}"` : '')]; }), widths: [0.8, 3, 1.1, 8]}, empty: 'No open gap flags.'}
+  ]};
+}
+function rAmend(p){
+  const kind = {add: 'New requirement', update: 'Updated', retire: 'Retired'};
+  const secs = [{h: 'Amendment log', level: 1, sheet: 'Amendment Log', table: {cols: ['Version','File','Status','Uploaded','Changes','Updates accepted','Acknowledged'], rows: p.amendments.map(a => [a.ver, a.name, a.status, fmtD(a.uploadedAt), a.changes.length, a.status === 'applied' ? `${a.actions.filter(x => x.applied).length} of ${a.actions.length}` : '—', a.status === 'applied' ? (a.ack ? 'Yes' : 'No') : '—']), widths: [1, 3.5, 1.2, 1.4, 1, 1.5, 1.3]}, empty: 'No amendments.'}];
+  p.amendments.forEach(a => {
+    secs.push({h: `${a.ver}: ${a.name}`, level: 2, p: a.factChanges.map(fc => `${FACT_LABELS[fc.key] || fc.key}: ${fc.old || '—'} → ${fc.new}`), docOnly: !a.factChanges.length});
+    secs.push({sheet: `${a.ver} Updates`, table: {cols: ['Change','Solicitation ref','Req ID','Before','After','Applied'], rows: a.actions.map(x => [kind[x.kind], a.changes[x.ci].ref, reqLabel(p, x.reqId || x.newReqId) || '—', x.kind === 'add' ? '' : (x.oldText || x.text), x.kind === 'retire' ? '' : (x.newText || x.text), a.status === 'pending' ? 'Pending' : x.applied ? 'Yes' : 'No']), widths: [1.4, 1.2, 1, 5, 5, 1]}, empty: 'No requirement-level changes.'});
+  });
+  return {title: 'Amendment Report', subtitle: repMeta(p, `${p.amendments.length} amendment(s)`), landscape: true, sections: secs};
+}
+function rReviews(p){
+  const cnt = []; ['Pink','Red','Gold'].forEach(c => FINDINGS.forEach(f => { const n = p.reviews.filter(r => r.color === c && r.finding === f).length; if(n) cnt.push([c, f, n]); }));
+  return {title: 'Color Review Findings', subtitle: repMeta(p, `${p.reviews.length} findings`), sections: [
+    {h: 'Summary', level: 1, sheet: 'Summary by Team', table: {cols: ['Team','Finding','Count'], rows: cnt, widths: [1, 2, 1]}, empty: 'No findings yet.'},
+    {h: 'Findings', level: 1, sheet: 'Findings', table: {cols: ['Team','Section','Finding','Comment','Reviewer','Date'], rows: p.reviews.map(r => { const n = p.outline.find(o => o.id === r.node); return [r.color, n ? `${n.num} ${n.title}` : '', r.finding, r.comment, userName(r.by), fmtD(r.ts)]; }), widths: [0.8, 2.5, 1.5, 6, 1.6, 1.3]}, empty: 'No findings yet.'}
+  ]};
+}
+function rPricing(p){
+  const r = p.rates, c = priceCalc(p), tn = id => { const n = p.outline.find(o => o.id === id); return n ? `${n.num} ${n.title}` : ''; };
+  return {title: 'Pricing Summary', subtitle: repMeta(p, p.facts.contractType || 'pricing'), sections: [
+    {h: 'Total evaluated price', level: 1, p: [`${money(c.total)} across ${c.yrs} periods (base + ${c.yrs - 1} options). Wrap rate ${loadedRate(1, r).toFixed(3)}× (fringe ${r.fringe}%, overhead ${r.oh}%, G&A ${r.ga}%, fee ${r.fee}%, escalation ${r.esc}%/yr).`]},
+    {h: 'Price by period', level: 2, sheet: 'By Period', table: {cols: ['Period','Price'], rows: [...c.byYear.map((v, i) => [i ? 'Option year ' + i : 'Base year', {v: Math.round(v), fmt: 'money'}]), ['Total', {v: Math.round(c.total), fmt: 'money'}]], widths: [2, 1]}},
+    {h: 'Labor categories', level: 2, sheet: 'LCATs', table: {cols: ['Labor category','Level','Direct $/hr','Loaded $/hr','Hours/yr priced'], rows: p.lcats.map(l => [l.name, l.level, {v: +l.rate, fmt: 'money'}, {v: Math.round(loadedRate(l.rate, r) * 100) / 100, fmt: 'money'}, p.staffing.filter(s => s.lcat === l.id).reduce((a, b) => a + (+b.hours || 0), 0)]), widths: [3, 1.2, 1.3, 1.3, 1.4]}},
+    {h: 'Staffing by task', level: 2, sheet: 'Staffing', table: {cols: ['Task','Labor category','Hours/yr','Loaded rate','Total (all years)'], rows: c.rows.map(s => [tn(s.task), s.l.name, +s.hours, {v: Math.round(s.ld * 100) / 100, fmt: 'money'}, {v: Math.round(s.tot), fmt: 'money'}]), widths: [4, 2.5, 1, 1.3, 1.6]}, empty: 'No staffing entered.'},
+    {h: 'Cost / technical realism', level: 2, sheet: 'Realism', table: {cols: ['Task','Hours/yr','Senior+Principal share','Seniority claims in draft','Result'], rows: realism(p).map(x => [`${x.n.num} ${x.n.title}`, x.hrs, Math.round(x.share * 100) + '%', x.claims, x.flag || 'Consistent']), widths: [3.5, 1, 1.4, 1.4, 5]}}
+  ]};
+}
+function rQa(p){
+  return {title: 'Q&A Log', subtitle: repMeta(p, `${p.qa.length} questions`), sections: [
+    {h: 'Questions and answers', level: 1, sheet: 'Q&A Log', table: {cols: ['Status','Question','Government answer','Affects'], rows: p.qa.map(q => [q.answer ? 'Answered' : q.status || 'Draft', q.question, q.answer, q.affects]), widths: [1, 5, 5, 1.3]}, empty: 'No questions logged.'},
+    {h: 'Suggested clarification questions', level: 1, sheet: 'Suggested', table: {cols: ['Type','Question'], rows: p.baseline.length ? ambiguities(p).map(a => [a.kind, a.q]) : [], widths: [1.3, 8]}, empty: 'None detected.'}
+  ]};
+}
+const REPORTS = [
+  {id: 'status', file: 'Status_Report', title: 'Status report', desc: 'Summary, key metrics and facts, disqualifiers, coverage, schedule and gap counts. Good for leadership updates.', build: rStatus},
+  {id: 'matrix-sub', file: 'Compliance_Matrix', title: 'Compliance matrix (submission)', desc: 'Requirement-to-location trace with Section L, M and PWS links. Internal columns removed.', build: p => rMatrix(p, false)},
+  {id: 'matrix-int', file: 'Compliance_Matrix_INTERNAL', title: 'Compliance matrix (internal)', desc: 'Adds type, owner, status, evidence and notes for the proposal team.', build: p => rMatrix(p, true)},
+  {id: 'draft', file: 'Proposal_Draft', title: 'Proposal draft', desc: 'Outline with page budgets, then every section\'s draft text and the requirements it addresses.', build: rDraft},
+  {id: 'gaps', file: 'Gap_Report', title: 'Gap check report', desc: 'Every open gap flag by detector and section, with what to fix.', build: rGaps},
+  {id: 'amend', file: 'Amendment_Report', title: 'Amendment report', desc: 'Amendment log, acknowledgments, key-date changes and each requirement update.', build: rAmend},
+  {id: 'reviews', file: 'Review_Findings', title: 'Color review findings', desc: 'Pink, Red and Gold Team findings with counts by team and type.', build: rReviews},
+  {id: 'pricing', file: 'Pricing_Summary', title: 'Pricing summary', desc: 'Total price by period, LCAT rates, staffing by task and the realism check.', build: rPricing},
+  {id: 'qa', file: 'QA_Log', title: 'Q&A log', desc: 'Questions, Government answers and suggested clarification questions.', build: rQa},
+  {id: 'package', file: 'Proposal_Package', title: 'Full proposal package', desc: 'Everything above in one file: status, internal matrix, draft, gaps, amendments, reviews, pricing and Q&A.', build: p => {
+    const parts = [['Status', rStatus(p)], ['Matrix', rMatrix(p, true)], ['Draft', rDraft(p)], ['Gaps', rGaps(p)], ['Amend', rAmend(p)], ['Review', rReviews(p)], ['Price', rPricing(p)], ['Q&A', rQa(p)]];
+    return {title: 'Proposal Package', subtitle: repMeta(p, 'full package'), landscape: true, sections: parts.flatMap(([pre, r]) => [{h: r.title, level: 1}, ...r.sections.map(s => ({...s, level: s.h ? 2 : s.level, sheet: s.sheet && !s.sheet.startsWith(pre) ? pre + ' - ' + s.sheet : s.sheet}))])};
+  }}
+];
+async function exportReport(id, fmt){
+  const def = REPORTS.find(r => r.id === id); if(!def) return;
+  if(!P().baseline.length && !confirm('No solicitation is loaded yet, so this report will be mostly empty. Export anyway?')) return;
+  const rep = def.build(P());
+  const base = `${(P().facts.solNo || P().name).replace(/[^\w-]+/g, '_')}_${def.file}_${new Date().toISOString().slice(0, 10)}`;
+  try {
+    if(fmt === 'xlsx') download(base + '.xlsx', buildXlsx(rep), MIME.xlsx);
+    else if(fmt === 'docx') download(base + '.docx', buildDocx(rep), MIME.docx);
+    else {
+      let blob = null; try { blob = await buildPdf(rep); } catch(e){ console.warn(e); }
+      if(blob) download(base + '.pdf', blob, MIME.pdf);
+      else { toast('The PDF library could not load (offline?). Opening the print dialog instead — choose "Save as PDF".'); printReport(rep); }
+    }
+    toast(`${def.title} exported as ${FMT[fmt]}`, 'ok');
+  } catch(e){ toast('Export failed: ' + e.message, 'bad'); console.error(e); return; }
+  try { await API.call('report.exported', {id, fmt}); } catch(e){}
+}
+const fmtButtons = (id, close) => ['pdf','docx','xlsx'].map(f => `<button class="btn sm ${f === 'pdf' ? 'pri' : ''}" onclick="${close ? 'closeModal();' : ''}exportReport('${id}','${f}')">${FMT[f]}</button>`).join('');
+V.exports = p => `${pageHead('Exports', 'Download reports for the current proposal as PDF, Word or Excel. Every file reflects your latest changes.')}
+  ${p.baseline.length ? '' : emptyState('No solicitation loaded yet. Reports will be mostly empty until you load one.')}
+  <div class="grid g3" data-tour="exports">${REPORTS.map(r => `<div class="card"><h2>${esc(r.title)}</h2><p class="small muted" style="min-height:3.6em">${esc(r.desc)}</p><div class="row">${fmtButtons(r.id)}</div></div>`).join('')}</div>
+  <p class="small muted">Word and Excel files are created in your browser and work offline. PDF uses a download library from the internet; offline, the print dialog opens instead (choose "Save as PDF").</p>`;
 
 /* =========================================================================
    7. Sample data (fictional agency)

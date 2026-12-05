@@ -51,7 +51,7 @@ const ACTION_PERM = [
   'qa.save'=>'qa','qa.delete'=>'qa','themes.save'=>'themes','themes.delete'=>'themes',
   'pricing.rates'=>'price','pricing.lcat'=>'price','pricing.lcatDelete'=>'price','pricing.staff'=>'price','pricing.staffDelete'=>'price',
   'reviews.save'=>'review','reviews.delete'=>'review',
-  'settings.update'=>'*','mail.markSent'=>'*','matrix.exported'=>'*',
+  'settings.update'=>'*','mail.markSent'=>'*','matrix.exported'=>'*','report.exported'=>'*',
 ];
 
 const SCHEMA_SQL = <<<'SQL'

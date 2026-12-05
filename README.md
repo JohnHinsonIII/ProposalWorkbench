@@ -30,10 +30,13 @@ Data is stored in the browser (localStorage). Use **Data & Migration → Export*
 | Pricing | LCATs, indirect rate build-up, wrap rate, staffing grid by task, base + option years, cost/technical realism check |
 | Win themes, reviews, schedule | Themes tied to sections and proof; Pink/Red/Gold findings scored like evaluators; schedule back-planned from the due date |
 | Users & roles | Admin, Proposal Manager, Volume Lead, Writer, Pricer, Reviewer, Viewer with a permission matrix |
+| Exports | Status report, compliance matrix (submission/internal), proposal draft, gap report, amendments, reviews, pricing, Q&A log or full package, each as PDF, Word or Excel |
+| Appearance & devices | Light and dark themes (seven each), Light/Dark/System mode; responsive on phones, iPads and laptops |
 | Onboarding & support | Guided tour (spotlight, keyboard navigation, one-click sample data), searchable Help, About page |
 
 ## Changelog
 
+- **0.5.0:** Exports page with ten reports as PDF, Word (.docx) or Excel (.xlsx), Word and Excel generated natively and offline; separate light and dark themes (seven each) with Light/Dark/System mode; responsive layout for iPad portrait and landscape and laptops (slide-out sidebar under 1024px, container-query grids, sticky first column on wide tables, larger touch targets).
 - **0.4.1:** source links removed from the app (kept below in this README).
 - **0.4.0:** restyled to the NexaBridge AI / Muster design system (Manrope, ink + signal yellow, pill badges, yellow tour spotlight); light/dark/system themes and six palettes; user menu.
 - **0.3.0:** guided tour, Help and About pages; gap checks computed once per screen; shared helpers (`qp`, `pageHead`, `APP`).
@@ -56,7 +59,7 @@ After changing `index.html` or `tools/server.php`, run `python3 tools/build_php.
 
 - Extraction and linking use pattern matching and keyword similarity, not an LLM. Review the suggested links.
 - Scanned PDFs need OCR first.
-- PDF, DOCX and XLSX support load libraries from cdnjs; without internet, export falls back to CSV.
+- Reading PDF and DOCX uploads and exporting PDF use libraries from cdnjs. Offline, PDF export opens the print dialog instead. Word and Excel exports always work offline.
 - In the HTML build, email notifications are queued, not sent. The PHP build can send them with `mail()`.
 
 ## Sources that shaped the feature set
